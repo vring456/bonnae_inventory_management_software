@@ -248,6 +248,16 @@
             .store-product-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
             .btn { min-height:38px; }
         }
+        /* These quantity inputs already have dedicated minus/plus buttons. */
+        :is(#oq-cart input[type="number"], #store-refund-qty, #store-exchange-qty) {
+            appearance: textfield;
+            -moz-appearance: textfield;
+        }
+        :is(#oq-cart input[type="number"], #store-refund-qty, #store-exchange-qty)::-webkit-inner-spin-button,
+        :is(#oq-cart input[type="number"], #store-refund-qty, #store-exchange-qty)::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
     </style>
 </head>
 <body>
@@ -450,6 +460,7 @@
             <div><div class="page-title mb-1">상품 관리</div><div class="text-muted" style="font-size:13px">상품 정보와 판매·매장 재고를 관리합니다.</div></div>
             <div class="d-flex gap-2">
                 <button class="btn btn-outline-danger" onclick="resetAllStoreStock()"><i class="fas fa-rotate-left me-1"></i> 매장재고 전체 0</button>
+                <button class="btn btn-outline-secondary" id="dress-stock-repair" onclick="repairDressStoreStock()" hidden>드레스 매장재고 복구</button>
                 <button class="btn btn-accent" data-bs-toggle="modal" data-bs-target="#addProductModal">
                     <i class="fas fa-plus me-1"></i> 상품 추가
                 </button>
@@ -526,7 +537,17 @@
                         <span style="font-weight:650">총 수량</span>
                         <strong id="store-cart-total" style="font-size:22px">0개</strong>
                     </div>
-                    <div id="store-cart-price" class="text-end fw-semibold mb-3" aria-live="polite"></div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6"><label for="store-discount-mode" class="form-label">할인 방식</label>
+                            <select id="store-discount-mode" class="form-select" onchange="document.getElementById('store-discount-value').value=''; updateStoreDiscount()">
+                                <option value="">할인 없음</option><option value="percent">할인율 (%)</option><option value="amount">할인액 (원)</option>
+                            </select>
+                        </div>
+                        <div class="col-6"><label for="store-discount-value" class="form-label">할인 값</label>
+                            <input id="store-discount-value" class="form-control" type="number" min="0" step="1" inputmode="numeric" oninput="updateStoreDiscount()" disabled>
+                        </div>
+                    </div>
+                    <div id="store-cart-price" class="text-end fw-semibold mb-3" aria-live="polite" style="white-space:pre-line"></div>
                     <div class="section-title mb-2">결제수단</div>
                     <div class="d-flex gap-2 mb-3" id="store-payments">
                         <button class="store-pay-btn active" onclick="setStorePayment('카드',this)">카드</button>
@@ -2363,15 +2384,11 @@ function renderStoreCart() {
     _storeCart = _storeCart.filter(x => _variants.some(v => v.id === x.variantId));
     const total = _storeCart.reduce((s,x)=>s+x.qty,0);
     document.getElementById('store-cart-total').textContent = `${total}개`;
-    const prices = _storeCart.map(item => {
-        const variant = _variants.find(v => v.id === item.variantId);
-        const product = _products.find(p => p.id === variant?.product_id);
-        const price = regularPrice(product, variant);
-        return price === null ? null : price * item.qty;
-    });
-    document.getElementById('store-cart-price').textContent = !total ? '' : prices.includes(null)
-        ? '정가 미등록 상품 포함' : '정가 합계 ' + formatWon(prices.reduce((sum, price) => sum + price, 0));
-    document.getElementById('store-checkout-btn').disabled = total === 0;
+    if (!total) {
+        document.getElementById('store-discount-mode').value = '';
+        document.getElementById('store-discount-value').value = '';
+    }
+    updateStoreDiscount();
     if (!total) { el.innerHTML = '<div class="empty-state" style="padding:35px 5px"><i class="fas fa-shopping-basket"></i>사이즈 버튼을 눌러 담으세요</div>'; return; }
     el.innerHTML = _storeCart.map(item => {
         const v = _variants.find(x => x.id === item.variantId), p = _products.find(x => x.id === v?.product_id);
@@ -2380,6 +2397,36 @@ function renderStoreCart() {
             <div class="d-flex align-items-center justify-content-end gap-2 mt-2"><button class="btn btn-outline-secondary btn-sm" onclick="changeStoreCartQty('${item.variantId}',-1)">−</button><b style="min-width:24px;text-align:center">${item.qty}</b><button class="btn btn-outline-secondary btn-sm" onclick="changeStoreCartQty('${item.variantId}',1)">+</button></div>
         </div>`;
     }).join('');
+}
+
+function storeDiscountTotals(mode, value) {
+    const prices = _storeCart.map(item => {
+        const variant = _variants.find(v => v.id === item.variantId);
+        const product = _products.find(p => p.id === variant?.product_id);
+        const price = regularPrice(product, variant);
+        return price === null ? null : price * item.qty;
+    });
+    if (prices.includes(null)) return {subtotal:null, error:mode ? '정가 미등록 상품이 포함되어 할인을 계산할 수 없어요.' : ''};
+    const subtotal = prices.reduce((sum, price) => sum + price, 0);
+    const limit = mode === 'percent' ? 100 : subtotal;
+    if (mode && (!Number.isSafeInteger(value) || value < 0 || value > limit)) {
+        return {subtotal, error:mode === 'percent' ? '할인율은 0~100 사이의 정수로 입력하세요.' : '할인액은 정가 합계 이내의 정수로 입력하세요.'};
+    }
+    const discount = mode === 'percent' ? Math.round(subtotal * value / 100) : mode === 'amount' ? value : 0;
+    return {subtotal, discount, payable:subtotal - discount};
+}
+
+function updateStoreDiscount() {
+    const mode = document.getElementById('store-discount-mode').value;
+    const input = document.getElementById('store-discount-value');
+    input.disabled = !mode;
+    const totals = storeDiscountTotals(mode, input.validity.badInput ? NaN : Number(input.value));
+    const {subtotal, discount, payable, error} = totals;
+    const label = subtotal === null ? '정가 미등록 상품 포함' : '정가 합계 ' + formatWon(subtotal);
+    document.getElementById('store-cart-price').textContent = !_storeCart.length ? '' : error || (subtotal === null ? label
+        : `${label}\n할인 ${formatWon(discount)}\n결제 예정 ${formatWon(payable)}`);
+    document.getElementById('store-checkout-btn').disabled = !_storeCart.length || Boolean(error);
+    return totals;
 }
 
 function setStorePayment(payment, button) {
@@ -2397,11 +2444,14 @@ async function submitStoreSale() {
     if (!_storeCart.length) return;
     if (_storeCart.some(item => !_variants.some(v=>v.id===item.variantId))) { showToast('상품 옵션을 찾을 수 없어요. 새로고침 후 다시 시도해주세요.', 'danger'); return; }
     const total = _storeCart.reduce((s,x)=>s+x.qty,0);
-    if (!confirm(`오프라인 판매 ${total}개를 완료할까요?\n결제: ${_storePayment}`)) return;
+    const {subtotal, discount, payable, error} = updateStoreDiscount();
+    if (error) { showToast(error, 'danger'); return; }
+    const priceSummary = subtotal === null ? '' : `정가 ${formatWon(subtotal)} · 할인 ${formatWon(discount)} · 결제 ${formatWon(payable)}`;
+    if (!confirm(`오프라인 판매 ${total}개를 완료할까요?\n결제: ${_storePayment}${priceSummary ? '\n' + priceSummary : ''}`)) return;
     showLoading('오프라인 판매 처리 중...');
     const {date,time} = _localDateParts();
     const batchId = uid();
-    const batchName = `오프라인 ${date} ${time} · ${_storePayment} (${total}개)`;
+    const batchName = `오프라인 ${date} ${time} · ${_storePayment} (${total}개)${priceSummary ? ' · ' + priceSummary : ''}`;
     const sales = _storeCart.map(x=>({...x}));
     try {
         for (const item of sales) {
@@ -2743,6 +2793,7 @@ function zeroStockStatus(variant, allZero) {
 }
 
 function renderProducts() {
+    document.getElementById('dress-stock-repair').hidden = !dressStockRepairTargets()?.some(v => v.sample_stock === 11);
     populateProductFilters();
     const seasonF = document.getElementById('products-season-filter')?.value || '';
     const colorF  = document.getElementById('products-color-filter')?.value  || '';
@@ -3366,7 +3417,29 @@ async function saveEditedProduct() {
         const newSS = parseInt(inp.value) || 0;
         const vari = _variants.find(v => v.id === variantId);
         if (vari && newSS !== (vari.sample_stock || 0)) {
-            await sb.from('variants').update({ sample_stock: newSS }).eq('id', variantId);
+            const previous = vari.sample_stock;
+            let update = sb.from('variants').update({sample_stock:newSS}).eq('id', variantId);
+            update = previous == null ? update.is('sample_stock', null) : update.eq('sample_stock', previous);
+            const saved = await update.select('id').single();
+            if (saved.error) {
+                hideLoading();
+                showToast('매장재고를 저장하지 못했어요. 현재 재고를 다시 확인해주세요.', 'danger');
+                return;
+            }
+            const delta = newSS - (previous || 0);
+            const history = await sb.from('orders').insert({
+                date:today, platform:'직접수정', product_id:vari.product_id, variant_id:variantId,
+                quantity:Math.abs(delta), type:delta > 0 ? 'sample_in' : 'sample_out',
+                memo:`상품수정에서 매장재고 직접수정 (${previous || 0} → ${newSS})`
+            });
+            if (history.error) {
+                const rollback = await sb.from('variants').update({sample_stock:previous})
+                    .eq('id', variantId).eq('sample_stock', newSS).select('id').single();
+                hideLoading();
+                showToast(rollback.error ? '매장재고는 변경됐지만 이력을 저장하지 못했어요. 현재 수량을 확인해주세요.'
+                    : '이력 저장에 실패해 해당 매장재고 변경을 되돌렸어요.', 'danger');
+                return;
+            }
         }
     }
 
@@ -3480,6 +3553,53 @@ document.getElementById('addProductModal').addEventListener('show.bs.modal', () 
 });
 
 let _editVariantId = null;
+
+function dressStockRepairTargets() {
+    const products = _products.filter(p => p.name.trim().toLowerCase() === 'shoulder padded mini dress' && String(p.season).trim().toUpperCase() === '26FW');
+    if (products.length !== 1) return null;
+    const variants = getVariantsByProduct(products[0].id);
+    const keys = ['beige/1','beige/2','beige/3','black/1','black/2','black/3','pink/1','white/1','white/2','white/3'];
+    const targets = keys.map(key => variants.filter(v => `${String(v.color).trim().toLowerCase()}/${String(v.size).trim()}` === key));
+    return targets.every(matches => matches.length === 1 && [6,11].includes(matches[0].sample_stock))
+        ? targets.map(matches => matches[0]) : null;
+}
+
+async function repairDressStoreStock() {
+    const button = document.getElementById('dress-stock-repair');
+    if (button.disabled) return;
+    button.disabled = true;
+    const applied = [];
+    try {
+        await refreshVariants();
+        const targets = dressStockRepairTargets()?.filter(v => v.sample_stock === 11);
+        if (!targets?.length) throw new Error('현재 재고가 복구 대상과 일치하지 않아요.');
+        if (!confirm(`Shoulder padded mini dress의 ${targets.length}개 옵션 매장재고를 11개에서 6개로 수정할까요?`)) return;
+        for (const v of targets) {
+            const {error} = await sb.from('variants').update({sample_stock:6}).eq('id',v.id)
+                .eq('sample_stock',11).select('id').single();
+            if (error) throw error;
+            applied.push(v);
+        }
+        const {error} = await sb.from('orders').insert(applied.map(v => ({
+            date:_localDateParts().date, platform:'직접수정', product_id:v.product_id, variant_id:v.id,
+            quantity:5, type:'sample_out', memo:'매장재고 직접수정 복구 (11 → 6)'
+        })));
+        if (error) throw error;
+        showToast(`${applied.length}개 옵션의 매장재고를 복구했어요.`);
+    } catch (error) {
+        const rollback = await Promise.allSettled(applied.map(async v => {
+            const result = await sb.from('variants').update({sample_stock:11}).eq('id',v.id)
+                .eq('sample_stock',6).select('id').single();
+            if (result.error) throw result.error;
+        }));
+        showToast(rollback.some(r => r.status === 'rejected') ? '일부 옵션을 되돌리지 못했어요. 현재 수량을 확인해주세요.'
+            : '복구 중단 · ' + error.message, 'danger');
+    } finally {
+        button.disabled = false;
+        await Promise.all([refreshVariants(), refreshOrders()]);
+        renderProducts(); renderDashboard();
+    }
+}
 
 async function resetAllStoreStock() {
     const targets = _variants.filter(v => (v.sample_stock || 0) !== 0);
