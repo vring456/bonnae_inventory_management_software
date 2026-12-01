@@ -378,6 +378,7 @@
         <a href="#" class="nav-link" data-page="products"><i class="fas fa-shirt fa-fw"></i> 상품 관리</a>
         <a href="#" class="nav-link" data-page="store" style="color:#fed7aa"><i class="fas fa-cash-register fa-fw"></i> 오프라인 매장</a>
         <a href="#" class="nav-link" data-page="orders"><i class="fas fa-arrow-right-arrow-left fa-fw"></i> 주문 반영</a>
+        <a href="#" class="nav-link" data-page="transfer"><i class="fas fa-right-left fa-fw"></i> 매장이동</a>
         <a href="#" class="nav-link" data-page="sponsor" style="color:#c4b5fd"><i class="fas fa-gift fa-fw"></i> 협찬</a>
         <a href="#" class="nav-link" data-page="history"><i class="fas fa-clock-rotate-left fa-fw"></i> 이력</a>
         <a href="#" class="nav-link" data-page="settings"><i class="fas fa-gear fa-fw"></i> 설정</a>
@@ -472,8 +473,9 @@
                 <option value="ok">✅ 정상</option>
                 <option value="low">⚠️ 부족 (1~5개)</option>
                 <option value="zero">🚫 품절 (0개)</option>
-                <option value="true-soldout">🔴 진짜품절 (0개 + 웹숨김)</option>
-                <option value="uncounted">⚠️ 재고미입력 (0개 + 웹판매중)</option>
+                <option value="true-soldout">품절 확인 (웹 품절)</option>
+                <option value="uncounted">재고 미반영 (웹 판매 중)</option>
+                <option value="unchecked-zero">0개 · 확인 필요</option>
                 <option value="minus">🔴 마이너스 (0 미만)</option>
                 <option value="sample-zero">🏬 매장재고 부족 (1개 미만)</option>
                 <option value="web-soldout">🌐 웹숨김 상품 전체</option>
@@ -524,6 +526,7 @@
                         <span style="font-weight:650">총 수량</span>
                         <strong id="store-cart-total" style="font-size:22px">0개</strong>
                     </div>
+                    <div id="store-cart-price" class="text-end fw-semibold mb-3" aria-live="polite"></div>
                     <div class="section-title mb-2">결제수단</div>
                     <div class="d-flex gap-2 mb-3" id="store-payments">
                         <button class="store-pay-btn active" onclick="setStorePayment('카드',this)">카드</button>
@@ -580,7 +583,7 @@
                     <div class="col-md"><label class="form-label">메모 <span class="text-muted" style="font-size:11px">(선택)</span></label><input type="text" class="form-control" id="oq-memo" placeholder="주문번호 등"></div>
                 </div>
             </div>
-            <div class="row g-3">
+            <div class="row g-3" id="oq-picker">
                 <div class="col-lg-8">
                     <div class="card-box mb-3">
                         <div class="d-flex gap-2 flex-wrap mb-3"><select class="form-select" id="oq-season" onchange="_orderQuickSeason=this.value;_orderQuickProductId=null;renderOrderQuick()" style="width:auto"></select><div class="position-relative flex-grow-1" style="min-width:210px"><i class="fas fa-search position-absolute" style="left:13px;top:50%;transform:translateY(-50%);color:#a1a1aa"></i><input class="form-control" id="oq-search" placeholder="상품명 또는 SKU 검색" oninput="_orderQuickSearch=this.value;renderOrderQuickProducts()" style="padding-left:38px"></div></div>
@@ -768,6 +771,34 @@
                         <i class="fas fa-check me-2"></i><span id="img-submit-label">확인 후 판매 재고 차감하기</span>
                     </button>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="transfer" class="page">
+        <div class="mb-4"><div class="page-title mb-1">매장이동</div><div class="text-muted small">판매재고와 매장재고 사이에서 상품을 옮깁니다.</div></div>
+        <div class="card-box mb-3">
+            <div class="row g-3">
+                <div class="col-md"><label class="form-label" for="oq-transfer">이동 방향</label><select class="form-select" id="oq-transfer" onchange="renderOrderQuick()"><option value="transfer_to_store">판매재고 → 매장재고</option><option value="transfer_to_sales">매장재고 → 판매재고</option></select></div>
+                <div class="col-md"><label class="form-label" for="transfer-date">이동일</label><input type="date" class="form-control" id="transfer-date"></div>
+                <div class="col-md"><label class="form-label" for="transfer-memo">메모</label><input class="form-control" id="transfer-memo" placeholder="선택"></div>
+            </div>
+        </div>
+        <div class="platform-tabs">
+            <button type="button" class="platform-tab active" id="transfer-manual-tab" onclick="showTransferTab(false)">빠른 입력</button>
+            <button type="button" class="platform-tab" id="transfer-excel-tab" onclick="showTransferTab(true)">엑셀 이동서</button>
+        </div>
+        <div id="transfer-picker"></div>
+        <div class="card-box" id="transfer-excel" hidden>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div><div class="section-title mb-1">엑셀 이동서 업로드</div><div class="text-muted small">상품명·컬러·사이즈·수량을 작성하고 업로드하세요.</div></div>
+                <button class="btn btn-outline-primary" onclick="downloadOrderTemplate(true)">양식 다운로드</button>
+            </div>
+            <label class="form-label" for="transfer-file">이동서 파일 (.xlsx, .xls, .csv)</label>
+            <input type="file" class="form-control" id="transfer-file" accept=".xlsx,.xls,.csv" onchange="handleOrderExcel(this,true)">
+            <div id="transfer-preview" class="table-responsive mt-3" hidden>
+                <table class="table table-sm"><thead><tr><th>파일 정보</th><th>매칭 상품</th><th>컬러 / 사이즈</th><th>수량</th><th>정가 / 금액</th><th></th></tr></thead><tbody id="transfer-preview-rows"></tbody></table>
+                <button class="btn btn-accent" onclick="submitTransferExcel()">확인 후 이동 반영</button>
             </div>
         </div>
     </div>
@@ -1690,7 +1721,10 @@ async function navigate(page) {
     if (page === 'store')     initStore();
     if (page === 'history')   renderHistory();
     if (page === 'settings')  loadSettingsPage();
-    if (page === 'orders')    initOrders();
+    if (page === 'orders' || page === 'transfer') {
+        mountOrderQuickPicker(page === 'transfer');
+        initOrders();
+    }
     if (page === 'sponsor')   initSponsor();
 }
 document.querySelectorAll('.nav-link[data-page]').forEach(l => {
@@ -1699,7 +1733,7 @@ document.querySelectorAll('.nav-link[data-page]').forEach(l => {
 document.querySelectorAll('.platform-tab').forEach(btn => {
     btn.addEventListener('click', () => {
         if (!btn.dataset.tab) return; // sponsor sub-tabs have no data-tab
-        document.querySelectorAll('.platform-tab').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('#orders .platform-tab').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         document.querySelectorAll('.tab-pane').forEach(p => p.style.display='none');
         document.getElementById('tab-' + btn.dataset.tab).style.display = 'block';
@@ -1727,6 +1761,340 @@ let _storeColor = '';
 let _storeCart = [];
 let _storePayment = '카드';
 let _lastStoreBatchId = null;
+
+// 카페24 2026-11-30 상품 CSV의 판매가 기준 정가 (원).
+const regularPriceRows = [
+    ["Shoulder padded mini dress (White)",150000],
+    ["Distressed knit wedge boots",490000],
+    ["Bolo tie",82000],
+    ["Mini school bag (Silver)",245000],
+    ["Mini school bag (Black)",245000],
+    ["Wolf long sleeve",108000],
+    ["Sleeping cat long sleeve",108000],
+    ["Shoulder padded mini dress (Pink)",150000],
+    ["Shoulder padded mini dress (Beige)",150000],
+    ["Shoulder padded mini dress (Black)",150000],
+    ["Strap shirt dress (White)",172000],
+    ["Strap shirt dress (Black)",172000],
+    ["Scarf mini dress (Mauve)",162000],
+    ["Scarf mini dress (Beige)",162000],
+    ["Scarf mini dress (Charcoal)",162000],
+    ["Scarf mini dress (Black)",162000],
+    ["Muffler hoodie zip-up (White)",185000],
+    ["Muffler hoodie zip-up (Beige)",185000],
+    ["Muffler hoodie zip-up (Black)",185000],
+    ["Dreamer sweatpants (White)",165000],
+    ["Dreamer sweatpants (Grey)",165000],
+    ["Dreamer sweatpants (Black)",165000],
+    ["Dreamer zip hoodie (Grey)",210000],
+    ["Dreamer zip hoodie (Black)",192000],
+    ["Utility pleated micro skirt (Charcoal)",189000],
+    ["Utility pleated micro skirt (Black)",189000],
+    ["Hooded slim blazer (Charcoal)",295000],
+    ["Hooded slim blazer (Black)",295000],
+    ["Printed leggings",168000],
+    ["Leather skinny pants (Black)",280000],
+    ["Leather micro shorts (Silver)",175000],
+    ["Leather micro shorts (Black)",175000],
+    ["Slim leather jacket (Stone)",290000],
+    ["Slim leather jacket (Black)",290000],
+    ["Corset mini dress (White)",162000],
+    ["Corset hood bolero (White)",172000],
+    ["Corset hood bolero (Skin)",172000],
+    ["Corset hood bolero (Black)",172000],
+    ["Corset mini dress (Skin)",162000],
+    ["Corset mini dress (Black)",162000],
+    ["Garter micro shorts (Skin)",108000],
+    ["Garter micro shorts (Black)",108000],
+    ["Pleated mini dress (Ivory)",184000],
+    ["Pleated mini dress (Black)",184000],
+    ["Essential mock neck top (White)",65000],
+    ["Essential mock neck top (Skin)",65000],
+    ["Essential mock neck top (Black)",65000],
+    ["Essential micro skort (White)",72000],
+    ["Essential micro skort (Skin)",72000],
+    ["Essential micro skort (Black)",72000],
+    ["Bandage leg warmer (White)",132000],
+    ["Bandage leg warmer (Skin)",132000],
+    ["Bandage leg warmer (Black)",132000],
+    ["Twintail phone grip (Pink)",42000],
+    ["Twintail phone grip (White)",42000],
+    ["Stocking (Doll)",58000],
+    ["Stocking (Pure)",58000],
+    ["Stocking (Skin)",58000],
+    ["Studded shorts (White)",185000],
+    ["Studded shorts (Black)",185000],
+    ["I LOVE BONN bracelet (Ivory)",72000],
+    ["I LOVE BONN bracelet (Black)",72000],
+    ["Embossed micro pleated skirt (Ivory)",210000],
+    ["Embossed micro pleated skirt (Black)",210000],
+    ["Faux leather blazer (Ivory)",350000],
+    ["Faux leather blazer (Black)",350000],
+    ["Stacked leggings (Ivory)",168000],
+    ["Stacked leggings (Black)",168000],
+    ["I LOVE BONN shirt",152000],
+    ["Muffler dress (White)",162000],
+    ["Muffler dress (Black)",162000],
+    ["Asymmetric dress (Black)",125000],
+    ["Asymmetric dress (Ivory)",125000],
+    ["Asymmetric dress (Dusty pink)",125000],
+    ["Ai zip-up hoodie",185000],
+    ["Dusty dot zip-up hoodie",185000],
+    ["Dusty pink zip-up hoodie",185000],
+    ["Beaded double collar top (White)",198000],
+    ["Beaded double collar top (Black)",198000],
+    ["Beaded plunge neck top (Beige)",142000],
+    ["Beaded plunge neck top (Black)",142000],
+    ["Beaded knit zip-up (Pink)",252000],
+    ["Beaded knit zip-up (Black)",252000],
+    ["Horse",189000],
+    ["Pain",189000],
+    ["Belted straight pants (Black)",280000],
+    ["Belted micro shorts (Black)",240000],
+    ["Belted micro shorts (Ivory)",240000],
+    ["Strap micro shorts (Black)",175000],
+    ["Strap micro shorts (Ivory)",175000],
+    ["Strap micro shorts (Red)",175000],
+    ["Ruched polo dress (Black)",182000],
+    ["Ruched polo dress (Pink)",182000],
+    ["Ruched polo dress (White)",182000],
+    ["Anime mock neck top (Black)",95000],
+    ["Anime mock neck top (White)",95000],
+    ["Pain mock neck top (Ivory)",95000],
+    ["Pain mock neck top (Red)",95000],
+    ["Anime hoodie",168000],
+    ["Pain hoodie",210000],
+    ["At zip jacket (Black)",168000],
+    ["At zip jacket (Grey)",168000],
+    ["At zip jacket (Ivory)",168000],
+    ["Ear zip hoodie (Black)",198000],
+    ["Ear zip hoodie (White)",198000],
+    ["Cross zip leather jacket (Black)",320000],
+    ["Cross zip leather jacket (Ivory)",320000],
+    ["Wing lighter key ring",42000],
+    ["Love more socks",16000],
+    ["Embriodery top (Red)",65000],
+    ["Embriodery top (Black)",65000],
+    ["Embriodery top (Ivory)",65000],
+    ["Patch track jacket (White)",280000],
+    ["Patch track jacket (Black)",280000],
+    ["Rhinestone zip up hoodie (White)",320000],
+    ["Rhinestone zip up hoodie (Black)",320000],
+    ["Printed zip up hoodie",290000],
+    ["Body suit (Black)",125000],
+    ["Body suit (White)",125000],
+    ["Off-shoulder mini dress (White)",142000],
+    ["Off-shoulder mini dress (Black)",142000],
+    ["Lace-up corset top (Ivory)",210000],
+    ["Lace-up corset top (Black)",210000],
+    ["Corset seam shirt (White)",172000],
+    ["Corset seam shirt (Black)",172000],
+    ["Boyfriend shirt",182000],
+    ["Slit zip skirt (Ivory)",185000],
+    ["Slit zip skirt (Black)",185000],
+    ["Printed mini skirt",152000],
+    ["Micro mini pleats skirt (Ivory)",210000],
+    ["Micro mini pleats skirt (Black)",210000],
+    ["Studded school bag (Ivory)",420000],
+    ["Studded school bag (Black)",420000],
+    ["Corduroy pocket pants (Black)",290000],
+    ["Corduroy pocket pants (Grey)",290000],
+    ["Line banding pants (Black)",172000],
+    ["Line banding pants (Grey)",172000],
+    ["Layered skirt (White)",168000],
+    ["Layered skirt (Black)",168000],
+    ["Layered skirt (Grey)",168000],
+    ["Estrogen lettering top (Gray)",95000],
+    ["Estrogen lettering top (White)",95000],
+    ["chi-e graphic top",96000],
+    ["Corset graphic top",96000],
+    ["Collar graphic top (Black)",120000],
+    ["Collar graphic top (White)",120000],
+    ["Mesh top (Black)",178000],
+    ["Mesh top (Grey)",178000],
+    ["Angelic shirring top (Black)",182000],
+    ["Angelic shirring top (Grey)",182000],
+    ["Corset line hoodie cardigan (Black)",162000],
+    ["Corset line hoodie cardigan (Grey)",162000],
+    ["Turtleneck cut out dress (Black)",140000],
+    ["Turtleneck cut out dress (White)",140000],
+    ["Glove hoodie bolero (Black)",175000],
+    ["Glove hoodie bolero (Gray)",175000],
+    ["Hoodie zip-up (Ivory)",210000],
+    ["Hoodie zip-up (Black)",210000],
+    ["Hoodie zip-up (Gray)",210000],
+    ["Arm warmer jacket (Black)",280000],
+    ["Arm warmer jacket (Grey)",280000],
+    ["Fur knit bolero (Black)",240000],
+    ["Fur knit bolero (Grey)",240000],
+    ["Micro camera case (Black)",185000],
+    ["Micro camera case (White)",185000],
+    ["Strap leg warmer (Black)",112000],
+    ["Strap leg warmer (Skin)",112000],
+    ["Graphic bikini (Black)",148000],
+    ["Graphic bikini (Ash pink)",148000],
+    ["Eyelet dress (Gray)",162000],
+    ["Eyelet dress (Ash pink)",162000],
+    ["Eyelet top (Black)",92000],
+    ["Eyelet top (White)",92000],
+    ["Eyelet top (Ash pink)",92000],
+    ["Arcadia top (Black)",82000],
+    ["Arcadia top (White)",82000],
+    ["key ring (Black)",65000],
+    ["Key ring (White)",65000],
+    ["Cross tattoo tights (Skin)",48000],
+    ["Anime tattoo tights (Skin)",48000],
+    ["Cross cut out dress (Black)",280000],
+    ["Cross cut out dress (White)",280000],
+    ["Graphic pants (Black)",210000],
+    ["Graphic pants (Pink)",210000],
+    ["Graphic pants (White)",210000],
+    ["Embroidered pleated skirt (Black)",172000],
+    ["Embroidered pleated skirt (Pink)",172000],
+    ["Embroidered pleated skirt (White)",172000],
+    ["Graphic shorts (Black)",142000],
+    ["Graphic shorts (Pink)",142000],
+    ["Graphic shorts (Ivory)",142000],
+    ["Graphic shorts (Bambi)",142000],
+    ["Graphic open back slit top (Bambi)",84000],
+    ["Graphic open back slit top (Pink)",84000],
+    ["Graphic open back slit top (Ivory)",84000],
+    ["Graphic open back slit top (Black)",84000],
+    ["Graphic bikini top (Ivory)",47000],
+    ["Graphic bikini top (Pink)",47000],
+    ["Graphic bikini top (Bambi)",47000],
+    ["Graphic bikini top (Black)",47000],
+    ["Spiral sleeveless top (Black)",138000],
+    ["Spiral sleeveless top (Light Blue)",138000],
+    ["Spiral sleeveless top (White)",138000],
+    ["Hotfix finger hole top (Black)",82000],
+    ["Hotfix finger hole top (Light Grey)",82000],
+    ["Hotfix finger hole top (Skin)",82000],
+    ["Three-quarter sleeve shirt (Black)",152000],
+    ["Three-quarter sleeve shirt (White)",152000],
+    ["Pierced finger hole hoodie jacket (Black)",290000],
+    ["Pierced finger hole hoodie jacket (Ivory)",290000],
+    ["Embroidered jacket (Black)",320000],
+    ["Embroidered jacket (Ivory)",320000],
+    ["shirring bag (Black)",168000],
+    ["shirring bag (Ivory)",168000],
+    ["Bolero dress (White)",210000],
+    ["Bolero dress (Charcoal)",210000],
+    ["Printed skirt pants (Black)",108000],
+    ["Printed skirt pants (White)",108000],
+    ["Washed denim skirt (Black)",168000],
+    ["Washed denim skirt (White)",168000],
+    ["Wool skirt (Black)",210000],
+    ["Wool skirt (Ivory)",210000],
+    ["Suede pants (Black)",285000],
+    ["Suede pants (Ash pink)",285000],
+    ["Wool leg warmer leggings (Black)",128000],
+    ["Wool leg warmer leggings (Ivory)",128000],
+    ["Draped cardigan (Black)",186000],
+    ["Draped cardigan (Ivory)",186000],
+    ["Muffler cardigan (Charcoal)",142000],
+    ["Muffler cardigan (Ash Pink)",142000],
+    ["Thumb hole hoodie (Black)",95000],
+    ["Thumb hole hoodie (White)",95000],
+    ["Printed draped top",128000],
+    ["Thumb hole top (Charcoal)",82000],
+    ["Thumb hole top (Ash pink)",82000],
+    ["Thumb hole top (White)",82000],
+    ["Wool cropped jacket (Black)",189000],
+    ["Wool cropped jacket (Ivory)",189000],
+    ["Suede reversible jacket (Black)",396000],
+    ["Suede reversible jacket (Ash pink)",396000],
+    ["Suede reversible jacket (Light gray)",396000],
+    ["Padded puffer jacket (Black)",390000],
+    ["Padded puffer jacket (Ash pink)",390000],
+    ["Crack leather jacket (Black)",265000],
+    ["Crack leather jacket (Ivory)",265000],
+    ["Hunting cap (Washed denim)",92000],
+    ["Hunting cap (Black)",92000],
+    ["Hunting cap (Ivory)",92000],
+    ["Star rivet pleated skort (Ivory)",148000],
+    ["Star rivet pleated skort (Black)",148000],
+    ["Tube top dress (Black)",210000],
+    ["Tube top dress (Gray)",210000],
+    ["Faery lace up top (Black)",158000],
+    ["Faery lace up top (Hushed violet)",158000],
+    ["Faery lace up top (Ivory)",158000],
+    ["String mini skort (Hushed violet)",138000],
+    ["String mini skort (Black)",138000],
+    ["String flared pants (Black)",162000],
+    ["Pierced applique sleeveless (Black)",83000],
+    ["Pierced applique sleeveless (White)",83000],
+    ["Ribbed skort (Black)",138000],
+    ["Ribbed skort (Gray)",138000],
+    ["Ribbed skort (Ivory)",138000],
+    ["Ribbed sleeveless (Black)",120000],
+    ["Ribbed sleeveless (Gray)",120000],
+    ["Ribbed sleeveless (Ivory)",120000],
+    ["Glass Rose top (Black)",88000],
+    ["Glass Rose top (Ivory)",88000],
+    ["Fur maxi dress (Black)",145000],
+    ["Fur maxi dress (Ivory)",145000],
+    ["Frill lace dress (Pink)",162000],
+    ["Frill lace dress (Ivory)",162000],
+    ["Ribbon side slit mesh skirt",138000],
+    ["Hotfix Slit Skirt",110000],
+    ["Lace loose socks leggings (Brown)",125000],
+    ["Lace loose socks leggings (White)",125000],
+    ["Shirring mini skirt (Black)",190000],
+    ["Shirring mini skirt (Ivory)",190000],
+    ["Antler hoodie bolero (Black)",160000],
+    ["Antler hoodie bolero (White)",160000],
+    ["Piercing tumb hole hoodie jacket (Black)",280000],
+    ["Piercing tumb hole hoodie jacket (Hushed violet)",280000],
+    ["Piercing tumb hole hoodie jacket (Ivory)",280000],
+    ["Lace up chiffon blouse (Pink)",210000],
+    ["Lace up chiffon blouse (Ivory)",210000],
+    ["Rose shirring top (Black)",98000],
+    ["Rose shirring top (Melange gray)",98000],
+    ["Lace sleeveless",91000],
+    ["Ribbon needlework top (Black)",88000],
+    ["Ribbon needlework top (Ivory)",88000],
+    ["birthday hotfix top (White)",98000],
+    ["Birthday hotfix top (Hushed violet)",98000],
+    ["button hole top",86000],
+    ["Low waist mini skirt (Black)",124000],
+    ["Low waist mini skirt (Ivory)",124000],
+    ["Cut out dress (Beige)",268000],
+    ["Cut out dress (Black)",268000],
+    ["cut out top",98000],
+    ["cut out top",98000],
+    ["cut out wide pants",160000],
+    ["cut out wide pants",160000],
+    ["✔ out of stock",240000],
+    ["Back slit long skirt (White)",160000],
+    ["✔ out of stock",240000],
+    ["Back slit long skirt (Black)",160000]
+];
+const priceName = name => String(name || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+const priceBaseName = name => priceName(name).replace(/\s+\([^()]+\)$/, '');
+const regularPricesByName = new Map();
+const regularPricesByBase = new Map();
+for (const [name, price] of regularPriceRows) {
+    for (const [index, key] of [[regularPricesByName, priceName(name)], [regularPricesByBase, priceBaseName(name)]]) {
+        if (!index.has(key)) index.set(key, new Set());
+        index.get(key).add(price);
+    }
+}
+
+function regularPrice(product, variant) {
+    if (!product) return null;
+    const name = priceName(product.name);
+    const base = priceBaseName(name);
+    const exact = variant?.color && regularPricesByName.get(`${base} (${priceName(variant.color)})`);
+    const prices = exact || (name !== base && regularPricesByName.get(name)) || regularPricesByBase.get(base);
+    return prices?.size === 1 ? [...prices][0] : null;
+}
+
+const formatWon = amount => new Intl.NumberFormat('ko-KR').format(amount) + '원';
+function regularPriceText(product, variant) {
+    const price = regularPrice(product, variant);
+    return price === null ? '' : '정가 ' + formatWon(price);
+}
 
 function _html(value) {
     return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -1935,7 +2303,7 @@ function renderStoreProducts() {
     el.innerHTML = products.map(p => {
         const stock = getVariantsByProduct(p.id).reduce((s,v)=>s+Math.max(0,v.sample_stock||0),0);
         return `<button class="store-product-btn ${p.id===_storeProductId?'active':''}" onclick="selectStoreProduct('${p.id}')">
-            <span>${_html(p.name)}</span><small>매장재고 ${stock}</small>
+            <span>${_html(p.name)}</span><small>매장재고 ${stock}</small><small>${regularPriceText(p)}</small>
         </button>`;
     }).join('');
 }
@@ -1995,12 +2363,20 @@ function renderStoreCart() {
     _storeCart = _storeCart.filter(x => _variants.some(v => v.id === x.variantId));
     const total = _storeCart.reduce((s,x)=>s+x.qty,0);
     document.getElementById('store-cart-total').textContent = `${total}개`;
+    const prices = _storeCart.map(item => {
+        const variant = _variants.find(v => v.id === item.variantId);
+        const product = _products.find(p => p.id === variant?.product_id);
+        const price = regularPrice(product, variant);
+        return price === null ? null : price * item.qty;
+    });
+    document.getElementById('store-cart-price').textContent = !total ? '' : prices.includes(null)
+        ? '정가 미등록 상품 포함' : '정가 합계 ' + formatWon(prices.reduce((sum, price) => sum + price, 0));
     document.getElementById('store-checkout-btn').disabled = total === 0;
     if (!total) { el.innerHTML = '<div class="empty-state" style="padding:35px 5px"><i class="fas fa-shopping-basket"></i>사이즈 버튼을 눌러 담으세요</div>'; return; }
     el.innerHTML = _storeCart.map(item => {
         const v = _variants.find(x => x.id === item.variantId), p = _products.find(x => x.id === v?.product_id);
         return `<div style="padding:11px 0;border-bottom:1px solid #f4f4f5">
-            <div class="d-flex justify-content-between gap-2"><div><div style="font-size:13px;font-weight:700">${_html(p?.name||'삭제된 상품')}</div><div style="font-size:11px;color:#71717a">${_html(v?.color||'')} / ${_html(v?.size||'')}</div></div><button class="btn btn-sm p-0 text-danger" onclick="removeStoreCartItem('${item.variantId}')"><i class="fas fa-times"></i></button></div>
+            <div class="d-flex justify-content-between gap-2"><div><div style="font-size:13px;font-weight:700">${_html(p?.name||'삭제된 상품')}</div><div style="font-size:11px;color:#71717a">${_html(v?.color||'')} / ${_html(v?.size||'')}</div><div class="small text-muted">${regularPriceText(p, v)}</div></div><button class="btn btn-sm p-0 text-danger" onclick="removeStoreCartItem('${item.variantId}')"><i class="fas fa-times"></i></button></div>
             <div class="d-flex align-items-center justify-content-end gap-2 mt-2"><button class="btn btn-outline-secondary btn-sm" onclick="changeStoreCartQty('${item.variantId}',-1)">−</button><b style="min-width:24px;text-align:center">${item.qty}</b><button class="btn btn-outline-secondary btn-sm" onclick="changeStoreCartQty('${item.variantId}',1)">+</button></div>
         </div>`;
     }).join('');
@@ -2305,13 +2681,14 @@ function renderDashboard() {
             const prod = _products.find(p => p.id === v.product_id);
             const isMinus = v.stock < 0;
             const isZero  = v.stock === 0;
-            const badgeClass = isMinus ? 'bg-danger' : isZero ? 'bg-secondary' : 'bg-warning text-dark';
+            const zeroStatus = isZero ? zeroStockStatus(v) : null;
+            const badgeClass = zeroStatus?.badge || (isMinus ? 'bg-danger' : 'bg-warning text-dark');
             return `<div class="d-flex justify-content-between align-items-center py-2" style="border-bottom:1px solid #f4f4f5">
                 <div>
                     <span style="font-size:13px;font-weight:600">${prod?.name||'?'}</span>
                     <span class="text-muted ms-2" style="font-size:12px">${v.color} / ${v.size}</span>
                 </div>
-                <span class="badge ${badgeClass}">${v.stock}개</span>
+                <span class="badge ${badgeClass}">${zeroStatus ? zeroStatus.label + ' · ' : ''}${v.stock}개</span>
             </div>`;
         }).join('') + (allLowItems.length > 10
             ? `<div style="font-size:12px;color:#71717a;padding-top:9px;text-align:right">외 ${allLowItems.length-10}건 더</div>` : '');
@@ -2354,6 +2731,17 @@ function populateProductFilters() {
     cf.innerHTML = '<option value="">전체 컬러</option>' + colors.map(c => `<option value="${c}" ${c===curC?'selected':''}>${c}</option>`).join('');
 }
 
+function zeroStockStatus(variant, allZero) {
+    if (_webCheckedAt && (_webSoldOutIds.has(variant.product_id) || _webSoldoutVariantIds.has(variant.id))) {
+        return {key:'true-soldout', label:'품절 확인', badge:'bg-danger'};
+    }
+    if (_webCheckedAt && _webActiveIds.has(variant.product_id)) {
+        const productAllZero = allZero ?? getVariantsByProduct(variant.product_id).every(v => (v.stock || 0) === 0);
+        if (productAllZero) return {key:'uncounted', label:'재고 미반영', badge:'bg-warning text-dark'};
+    }
+    return {key:'unchecked-zero', label:'확인 필요', badge:'bg-secondary'};
+}
+
 function renderProducts() {
     populateProductFilters();
     const seasonF = document.getElementById('products-season-filter')?.value || '';
@@ -2380,7 +2768,7 @@ function renderProducts() {
         return;
     }
     let html = `<div class="table-responsive"><table class="table">
-        <thead><tr><th>시즌</th><th>상품명</th><th>비고 / 메모</th><th>컬러</th><th>사이즈</th><th>판매재고</th><th>매장재고</th><th>B급재고</th><th>상태</th><th></th></tr></thead><tbody>`;
+        <thead><tr><th>시즌</th><th>상품명</th><th>비고 / 메모</th><th>컬러</th><th>사이즈</th><th>정가</th><th>판매재고</th><th>매장재고</th><th>B급재고</th><th>상태</th><th></th></tr></thead><tbody>`;
 
     prods.forEach(prod => {
         let pvariants = _variants.filter(v => v.product_id === prod.id);
@@ -2390,15 +2778,9 @@ function renderProducts() {
         if (statusF === 'zero')         pvariants = pvariants.filter(v => v.stock === 0);
         if (statusF === 'minus')        pvariants = pvariants.filter(v => v.stock < 0);
         if (statusF === 'sample-zero')  pvariants = pvariants.filter(v => (v.sample_stock || 0) < 1);
-        // 카페24 CSV 기반 필터
-        if (statusF === 'true-soldout') pvariants = pvariants.filter(v =>
-            v.stock === 0 && (_webSoldOutIds.has(prod.id) || _webSoldoutVariantIds.has(v.id))
-        );
-        if (statusF === 'uncounted') {
-            const allZero = _variants.filter(v2 => v2.product_id === prod.id).every(v2 => (v2.stock || 0) === 0);
-            pvariants = pvariants.filter(v =>
-                v.stock === 0 && allZero && !_webSoldoutVariantIds.has(v.id)
-            );
+        const allZero = getVariantsByProduct(prod.id).every(v => (v.stock || 0) === 0);
+        if (['true-soldout','uncounted','unchecked-zero'].includes(statusF)) {
+            pvariants = pvariants.filter(v => v.stock === 0 && zeroStockStatus(v, allZero).key === statusF);
         }
         pvariants.sort((a, b) =>
             String(a.color || '').localeCompare(String(b.color || ''), 'en', { sensitivity:'base', numeric:true }) ||
@@ -2418,37 +2800,20 @@ function renderProducts() {
             const isMinus = v.stock < 0;
             const isZero  = v.stock === 0;
 
-            // CSV 로드 시: 품절 vs 재고미입력 구분
-            // 품절: out of stock 대체문구 있음
-            // 재고미입력: out of stock 없음 + 이 상품 전사이즈 재고가 모두 0
             const isWebSoldout = _webCheckedAt && (
                 _webSoldOutIds.has(prod.id) || _webSoldoutVariantIds.has(v.id)
             );
-            const allProdVariantsZero = _webCheckedAt &&
-                _variants.filter(v2 => v2.product_id === prod.id).every(v2 => (v2.stock || 0) === 0);
-            const isUncounted = _webCheckedAt && !isWebSoldout && allProdVariantsZero;
 
             let lbl, bdg, bgRow, cls;
             if (isMinus) {
                 lbl = '마이너스'; bdg = 'bg-danger';
                 bgRow = 'background:#fdf2f8'; cls = 'stock-zero';
-            } else if (isZero && _webCheckedAt) {
-                if (isWebSoldout) {
-                    // 판매가 대체문구 = out of stock → 품절 확정
-                    lbl = '품절'; bdg = 'bg-danger';
-                    bgRow = 'background:#fff0f0'; cls = 'stock-zero';
-                } else if (isUncounted) {
-                    // out of stock 아님 + 전사이즈 재고 0 → 아직 재고 안 셈
-                    lbl = '재고미입력'; bdg = 'bg-warning text-dark';
-                    bgRow = 'background:#fff8e1'; cls = 'stock-low';
-                } else {
-                    // 이 사이즈만 품절 (다른 사이즈는 재고 있음)
-                    lbl = '품절'; bdg = 'bg-secondary';
-                    bgRow = 'background:#fff5f5'; cls = 'stock-zero';
-                }
             } else if (isZero) {
-                lbl = '품절'; bdg = 'bg-secondary';
-                bgRow = 'background:#fff5f5'; cls = 'stock-zero';
+                const status = zeroStockStatus(v, allZero);
+                lbl = status.label; bdg = status.badge;
+                const uncounted = status.key === 'uncounted';
+                bgRow = uncounted ? 'background:#fff8e1' : status.key === 'true-soldout' ? 'background:#fff0f0' : '';
+                cls = uncounted ? 'stock-low' : 'stock-zero';
             } else if (v.stock <= 5) {
                 lbl = '부족'; bdg = 'bg-warning text-dark';
                 bgRow = 'background:#fffbeb'; cls = 'stock-low';
@@ -2473,6 +2838,7 @@ function renderProducts() {
                 <td style="font-weight:600">${i===0?`${prod.name} <span style="font-size:11px;color:#a1a1aa">${prod.sku||''}</span>${webBadge}`:''}</td>
                 <td style="max-width:220px;font-size:12px;color:#52525b;white-space:normal">${i===0?(_productNotes[prod.id]?`<span title="${_html(_productNotes[prod.id])}" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${_html(_productNotes[prod.id])}</span>`:'<span style="color:#d4d4d8">—</span>'):''}</td>
                 <td>${v.color}</td><td>${v.size}</td>
+                <td class="text-nowrap">${regularPriceText(prod, v).replace(/^정가 /, '') || '—'}</td>
                 <td class="${cls}">${v.stock}개</td>
                 <td style="color:#8b5cf6;font-weight:600">${sampleSt}개</td>
                 <td style="color:#d97706;font-weight:600">${bSt}개</td>
@@ -3205,6 +3571,25 @@ let _orderQuickProductId = null;
 let _orderQuickColor = '';
 let _orderQuickCart = [];
 
+let transferPickerActive = false;
+let inactiveQuickCart = [];
+function mountOrderQuickPicker(moving) {
+    if (moving !== transferPickerActive) {
+        [_orderQuickCart, inactiveQuickCart] = [inactiveQuickCart, _orderQuickCart];
+        transferPickerActive = moving;
+        document.getElementById(moving ? 'transfer-picker' : 'tab-manual').append(document.getElementById('oq-picker'));
+    }
+    const date = document.getElementById('transfer-date');
+    if (!date.value) date.value = _localDateParts().date;
+}
+
+function showTransferTab(excel) {
+    document.getElementById('transfer-picker').hidden = excel;
+    document.getElementById('transfer-excel').hidden = !excel;
+    document.getElementById('transfer-manual-tab').classList.toggle('active', !excel);
+    document.getElementById('transfer-excel-tab').classList.toggle('active', excel);
+}
+
 function initOrders() {
     const today = new Date().toISOString().split('T')[0];
     document.getElementById('oq-date').value = document.getElementById('oq-date').value || today;
@@ -3228,6 +3613,8 @@ function updateOrderQuickControls() {
     renderOrderQuick();
 }
 function _orderQuickField() {
+    const transfer = document.getElementById('oq-transfer').value;
+    if (transferPickerActive) return transfer === 'transfer_to_store' ? 'stock' : 'sample_stock';
     const type=document.getElementById('oq-type')?.value||'sale';
     if(type==='b_sale'||type==='b_in') return 'b_stock';
     return document.getElementById('oq-stock-target')?.value||'stock';
@@ -3235,7 +3622,14 @@ function _orderQuickField() {
 function _orderQuickStock(v) { return v?.[_orderQuickField()] || 0; }
 function _orderQuickStockLabel() { const f=_orderQuickField(); return f==='sample_stock'?'매장재고':f==='b_stock'?'B급재고':'재고'; }
 
-function renderOrderQuick() { renderOrderQuickProducts(); renderOrderQuickOptions(); renderOrderQuickCart(); }
+function renderOrderQuick() {
+    const moving = transferPickerActive;
+    document.getElementById('oq-platform').disabled = moving;
+    document.getElementById('oq-type').disabled = moving;
+    document.getElementById('oq-stock-target').disabled = moving || ['b_sale','b_in'].includes(document.getElementById('oq-type').value);
+    document.getElementById('oq-submit').textContent = moving ? '재고 이동하기' : '재고 반영하기';
+    renderOrderQuickProducts(); renderOrderQuickOptions(); renderOrderQuickCart();
+}
 
 function renderOrderQuickProducts() {
     const q=(_orderQuickSearch||'').trim().toLowerCase();
@@ -3243,7 +3637,7 @@ function renderOrderQuickProducts() {
         .sort((a,b)=>(a.name||'').localeCompare(b.name||'','en',{sensitivity:'base',numeric:true}));
     const el=document.getElementById('oq-products');
     if(!products.length){el.innerHTML='<div class="empty-state" style="grid-column:1/-1;padding:35px 10px"><i class="fas fa-search"></i>해당 상품이 없어요</div>';return;}
-    el.innerHTML=products.map(p=>{const stock=getVariantsByProduct(p.id).reduce((s,v)=>s+_orderQuickStock(v),0);return `<button class="store-product-btn ${p.id===_orderQuickProductId?'active':''}" onclick="selectOrderQuickProduct('${p.id}')"><span>${_html(p.name)}</span><small>${_orderQuickStockLabel()} ${stock}</small></button>`;}).join('');
+    el.innerHTML=products.map(p=>{const stock=getVariantsByProduct(p.id).reduce((s,v)=>s+_orderQuickStock(v),0);return `<button class="store-product-btn ${p.id===_orderQuickProductId?'active':''}" onclick="selectOrderQuickProduct('${p.id}')"><span>${_html(p.name)}</span><small>${_orderQuickStockLabel()} ${stock}</small><small>${regularPriceText(p)}</small></button>`;}).join('');
 }
 
 function selectOrderQuickProduct(productId){_orderQuickProductId=productId;_orderQuickColor='';renderOrderQuickProducts();renderOrderQuickOptions();}
@@ -3276,6 +3670,13 @@ function renderOrderQuickCart(){
 
 async function submitOrderQuick(){
     if(!_orderQuickCart.length)return;
+    if (transferPickerActive) {
+        if (await submitStockTransfer(_orderQuickCart)) {
+            _orderQuickCart = [];
+            renderOrderQuick();
+        }
+        return;
+    }
     const platform=document.getElementById('oq-platform').value,type=document.getElementById('oq-type').value,date=document.getElementById('oq-date').value,memo=document.getElementById('oq-memo').value.trim();
     if(!date){showToast('날짜를 선택하세요','danger');return;}
     const field=_orderQuickField(),stockLabel=_orderQuickStockLabel();
@@ -3291,6 +3692,87 @@ async function submitOrderQuick(){
         _orderQuickCart=[];document.getElementById('oq-memo').value='';await refreshOrders();renderOrderQuick();renderDashboard();showToast(`${isBatch?'묶음 ':''}${total}개가 반영됐어요.`);
     }catch(e){console.error(e);showToast('반영 중 오류가 발생했어요. 이력을 확인해주세요.','danger');await refreshProducts();await refreshOrders();renderOrderQuick();}
     hideLoading();
+}
+
+function stockTransferLabel(type) {
+    return {transfer_to_store:'판매재고 → 매장재고', transfer_to_sales:'매장재고 → 판매재고'}[type];
+}
+
+let stockTransferBusy = false;
+async function applyStockTransfer(rows, reverse, saveHistory) {
+    if (stockTransferBusy) return false;
+    stockTransferBusy = true;
+    showLoading('재고 이동 처리 중...');
+    const applied = [];
+    try {
+        for (const row of rows) {
+            const result = await sb.from('variants').select('stock,sample_stock').eq('id', row.variant_id).single();
+            if (result.error) throw result.error;
+            const before = result.data;
+            const qty = row.quantity;
+            const fromSales = (row.type === 'transfer_to_store') !== reverse;
+            const change = fromSales ? -qty : qty;
+            const after = {stock:(before.stock || 0) + change, sample_stock:(before.sample_stock || 0) - change};
+            await updateTransferStock(row.variant_id, before, after);
+            applied.push({id:row.variant_id, before, after});
+        }
+        const result = await saveHistory();
+        if (result.error) throw result.error;
+        return true;
+    } catch (error) {
+        const rollback = await Promise.allSettled(applied.reverse().map(item => updateTransferStock(item.id, item.after, item.before)));
+        showToast(rollback.some(result => result.status === 'rejected')
+            ? '일부 재고를 되돌리지 못했어요. 현재 재고를 확인해주세요.'
+            : '재고 이동 실패 · ' + error.message, 'danger');
+        return false;
+    } finally {
+        try { await Promise.all([refreshVariants(), refreshOrders()]); }
+        finally { stockTransferBusy = false; hideLoading(); }
+    }
+}
+
+async function updateTransferStock(id, before, after) {
+    let query = sb.from('variants').update(after).eq('id', id);
+    for (const field of ['stock','sample_stock']) {
+        query = before[field] == null ? query.is(field, null) : query.eq(field, before[field]);
+    }
+    const result = await query.select('id').single();
+    if (result.error) throw new Error('재고를 저장하지 못했어요. 수량을 확인하고 다시 시도해주세요.');
+}
+
+async function submitStockTransfer(items) {
+    if (stockTransferBusy) return false;
+    const type = document.getElementById('oq-transfer').value;
+    const date = document.getElementById('transfer-date').value;
+    const memo = document.getElementById('transfer-memo').value.trim();
+    if (!date) { showToast('이동일을 선택하세요.', 'danger'); return false; }
+    const totals = new Map();
+    for (const item of items) {
+        if (!item.variantId || !Number.isSafeInteger(item.qty) || item.qty < 1) {
+            showToast('상품 옵션과 수량을 확인하세요.', 'danger'); return false;
+        }
+        totals.set(item.variantId, (totals.get(item.variantId) || 0) + item.qty);
+    }
+    const label = stockTransferLabel(type);
+    const batchId = uid();
+    const rows = Array.from(totals, ([variantId, qty]) => ({variantId, qty})).map(item => ({
+        date, platform:'직접수정', product_id:_variants.find(v => v.id === item.variantId)?.product_id,
+        variant_id:item.variantId, quantity:item.qty, type, memo,
+        batch_id:batchId, batch_name:`재고 이동 · ${label}`
+    }));
+    if (!rows.length || rows.some(row => !row.product_id || !Number.isSafeInteger(row.quantity) || row.quantity < 1)) {
+        showToast('상품과 이동 수량을 확인하세요.', 'danger'); return;
+    }
+    const total = rows.reduce((sum,row) => sum + row.quantity, 0);
+    if (!confirm(`${label} · ${total}개를 이동할까요?`)) return;
+    if (await applyStockTransfer(rows, false, () => sb.from('orders').insert(rows))) {
+        document.getElementById('transfer-memo').value = '';
+        showToast(`${total}개 이동 완료`);
+        renderDashboard();
+        return true;
+    }
+    renderOrderQuick();
+    return false;
 }
 
 let _sponsorQuickSeason=null;
@@ -3710,21 +4192,25 @@ async function submitBulkSale() {
 // 이미지 주문서 분석
 // =====================
 
-function downloadOrderTemplate() {
+function downloadOrderTemplate(transfer = false) {
     const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.aoa_to_sheet([
+    const ws = XLSX.utils.aoa_to_sheet(transfer ? [['상품명', '컬러', '사이즈', '수량']] : [
         ['상품명', '컬러', '사이즈', '수량'],
         ['Corset hood bolero', 'Black', 'S', 5],
         ['Essential micro skort', 'White', 'S', 3],
     ]);
     ws['!cols'] = [{wch:32}, {wch:16}, {wch:10}, {wch:8}];
-    XLSX.utils.book_append_sheet(wb, ws, '주문서');
-    XLSX.writeFile(wb, '주문서_양식.xlsx');
+    XLSX.utils.book_append_sheet(wb, ws, transfer ? '이동서' : '주문서');
+    XLSX.writeFile(wb, transfer ? '매장이동_양식.xlsx' : '주문서_양식.xlsx');
 }
 
-function handleOrderExcel(input) {
+function handleOrderExcel(input, transfer = false) {
     const file = input.files[0];
     if (!file) return;
+    if (transfer) {
+        document.getElementById('transfer-preview').hidden = true;
+        document.getElementById('transfer-preview-rows').replaceChildren();
+    }
     const reader = new FileReader();
     reader.onload = function(e) {
         try {
@@ -3759,9 +4245,9 @@ function handleOrderExcel(input) {
             for (let i = headerIdx + 1; i < rows.length; i++) {
                 const row  = rows[i];
                 const name = String(row[nameIdx] || '').trim();
-                if (!name) continue;
-                const qty = parseInt(row[qtyIdx]) || 0;
-                if (qty <= 0) continue;
+                if (transfer ? !row.some(cell => String(cell ?? '').trim()) : !name) continue;
+                const qty = transfer ? Number(row[qtyIdx]) : parseInt(row[qtyIdx]) || 0;
+                if (!transfer && qty <= 0) continue;
                 items.push({
                     product_name: name,
                     color:    colorIdx >= 0 ? String(row[colorIdx] || '').trim() : '',
@@ -3771,6 +4257,7 @@ function handleOrderExcel(input) {
             }
 
             if (items.length === 0) { showToast('주문 데이터가 없어요', 'danger'); return; }
+            if (transfer) { renderTransferPreview(items); return; }
             document.getElementById('img-preview-section').style.display = 'none';
             renderImagePreview(items);
         } catch (err) {
@@ -3779,6 +4266,63 @@ function handleOrderExcel(input) {
     };
     reader.readAsArrayBuffer(file);
     input.value = '';
+}
+
+function renderTransferPreview(items) {
+    const body = document.getElementById('transfer-preview-rows');
+    const products = _products.slice().sort((a,b) => _seasonRank(b.season) - _seasonRank(a.season) || a.name.localeCompare(b.name));
+    const normalize = value => String(value ?? '').trim().toLowerCase();
+    const productOptions = products.map(p => `<option value="${_html(p.id)}">${_html(p.season ? '[' + p.season + '] ' : '')}${_html(p.name)}</option>`).join('');
+    body.replaceChildren();
+    for (const item of items) {
+        const row = body.insertRow();
+        row.innerHTML = `<td>${_html(item.product_name)}<div class="text-muted small">${_html(item.color)} / ${_html(item.size)}</div></td>
+            <td><select class="form-select form-select-sm" aria-label="매칭 상품"><option value="">상품 선택</option>${productOptions}</select></td>
+            <td><select class="form-select form-select-sm" aria-label="컬러 및 사이즈"></select></td>
+            <td><input class="form-control form-control-sm" aria-label="이동 수량" type="number" min="1" step="1"></td>
+            <td class="text-nowrap" data-transfer-price></td>
+            <td><button type="button" class="btn btn-outline-danger btn-sm" aria-label="행 삭제">×</button></td>`;
+        const [productSelect, variantSelect] = row.querySelectorAll('select');
+        const updateVariants = match => {
+            const variants = getVariantsByProduct(productSelect.value);
+            variantSelect.replaceChildren(new Option('옵션 선택', ''));
+            for (const v of variants) variantSelect.add(new Option(`${v.color} / ${v.size}`, v.id));
+            const exact = variants.filter(v => normalize(v.color) === normalize(item.color) && _normalizeVariantSize(v.size) === _normalizeVariantSize(item.size));
+            if (match && exact.length === 1) variantSelect.value = exact[0].id;
+        };
+        const matches = products.filter(p => normalize(p.name) === normalize(item.product_name));
+        if (matches.length === 1) productSelect.value = matches[0].id;
+        updateVariants(true);
+        productSelect.addEventListener('change', () => updateVariants(false));
+        row.querySelector('input').value = Number.isSafeInteger(item.quantity) && item.quantity > 0 ? item.quantity : '';
+        const qtyInput = row.querySelector('input');
+        const updatePrice = () => {
+            const variant = _variants.find(v => v.id === variantSelect.value);
+            const price = variant ? regularPrice(products.find(p => p.id === productSelect.value), variant) : null;
+            const qty = Number(qtyInput.value);
+            row.querySelector('[data-transfer-price]').textContent = price === null ? '—'
+                : Number.isSafeInteger(qty) && qty > 0 ? formatWon(price) + ' / ' + formatWon(price * qty) : formatWon(price);
+        };
+        productSelect.addEventListener('change', updatePrice);
+        variantSelect.addEventListener('change', updatePrice);
+        qtyInput.addEventListener('input', updatePrice);
+        updatePrice();
+        row.querySelector('button').addEventListener('click', () => row.remove());
+    }
+    document.getElementById('transfer-preview').hidden = false;
+}
+
+async function submitTransferExcel() {
+    const body = document.getElementById('transfer-preview-rows');
+    const items = Array.from(body.rows, row => ({
+        variantId: row.querySelectorAll('select')[1].value,
+        qty: Number(row.querySelector('input').value)
+    }));
+    if (await submitStockTransfer(items)) {
+        body.replaceChildren();
+        document.getElementById('transfer-preview').hidden = true;
+        renderOrderQuick();
+    }
 }
 
 function renderImagePreview(items) {
@@ -4090,6 +4634,14 @@ async function cancelBatch(batchId) {
     const batchOrders = _orders.filter(o => o.batch_id === batchId && o.type !== 'cancel');
     if (batchOrders.length === 0) return;
     const batchName = batchOrders[0].batch_name || batchId;
+    if (batchOrders.every(o => stockTransferLabel(o.type))) {
+        if (!confirm('재고 이동을 취소하고 양쪽 수량을 되돌릴까요?')) return;
+        if (await applyStockTransfer(batchOrders, true, () => sb.from('orders').update({type:'cancel'}).in('id', batchOrders.map(o => o.id)).select('id'))) {
+            showToast('재고 이동을 취소했어요.');
+        }
+        renderHistory(); renderDashboard();
+        return;
+    }
     const noStockBatch = batchOrders.every(o => _isNoStockType(o.type));
     const stockLabel = '재고';
     if (!confirm(`"${batchName}" 묶음 ${batchOrders.length}건을 취소할까요?\n${noStockBatch?'이력만 취소되고 재고는 변경되지 않아요.':'재고가 원상복구돼요.'}`)) return;
@@ -4155,6 +4707,7 @@ let _batchAddCtx = null;
 async function partialCancelBatchOrder(orderId) {
     const o = _orders.find(x => x.id === orderId);
     if (!o || o.type === 'cancel') return;
+    if (stockTransferLabel(o.type)) return;
     const prod = _products.find(p => p.id === o.product_id);
     const vari = _variants.find(v => v.id === o.variant_id);
     const label = `${prod?.name || '상품'}${vari ? ` ${vari.color}/${vari.size}` : ''}`;
@@ -4203,6 +4756,7 @@ function openBatchAddModal(batchId) {
     const active = _orders.filter(o => o.batch_id === batchId && o.type !== 'cancel');
     if (!active.length) return;
     const base = active[0];
+    if (stockTransferLabel(base.type)) return;
     _batchAddCtx = {
         batchId, batchName: base.batch_name || batchId, date: base.date,
         platform: base.platform, type: base.type, memo: base.memo || base.batch_name || ''
@@ -5309,7 +5863,7 @@ function _renderUnifiedHistory(items, showBulkCheck) {
                         </div>
                     </div>
                     <div class="d-flex gap-2 align-items-center" style="flex:0 0 auto">
-                        ${!allCancelled ? `<button class="btn btn-outline-primary btn-sm" style="font-size:11px" onclick="event.stopPropagation();openBatchAddModal('${group.batch_id}')">항목 추가</button>
+                        ${!allCancelled ? `${activeOrders.some(o => stockTransferLabel(o.type)) ? '' : `<button class="btn btn-outline-primary btn-sm" style="font-size:11px" onclick="event.stopPropagation();openBatchAddModal('${group.batch_id}')">항목 추가</button>`}
                         <button class="btn btn-outline-danger btn-sm" style="font-size:11px" onclick="event.stopPropagation();cancelBatch('${group.batch_id}')">묶음 취소</button>` : ''}
                         <i class="fas fa-chevron-down" id="bchev-${safe}" style="color:${accent};transition:transform .2s"></i>
                     </div>
@@ -5323,9 +5877,9 @@ function _renderUnifiedHistory(items, showBulkCheck) {
                 html += `<tr style="${cancelled?'opacity:.45;text-decoration:line-through':''}">
                     <td style="padding-left:18px;font-weight:500">${prod?.name||'삭제됨'}</td>
                     <td style="color:#71717a;font-size:12px">${vari?vari.color+' / '+vari.size:'—'}</td>
-                    <td><span class="badge ${_typeBadge(o.type)}" style="font-size:10px">${tl[o.type]||o.type}</span></td>
-                    <td style="font-weight:700;color:${cancelled?'#a1a1aa':deduct?'#dc2626':'#16a34a'}">${cancelled?'':deduct?'-':'+'}${o.quantity}개</td>
-                    <td style="padding-right:12px;text-align:right">${cancelled?'':`<button class="btn btn-outline-danger btn-sm" style="font-size:10px;padding:2px 7px" onclick="partialCancelBatchOrder('${o.id}')">부분 취소</button>`}</td>
+                    <td><span class="badge ${_typeBadge(o.type)}" style="font-size:10px">${stockTransferLabel(o.type)||tl[o.type]||o.type}</span></td>
+                    <td style="font-weight:700;color:${stockTransferLabel(o.type)?'inherit':cancelled?'#a1a1aa':deduct?'#dc2626':'#16a34a'}">${cancelled||stockTransferLabel(o.type)?'':deduct?'-':'+'}${o.quantity}개</td>
+                    <td style="padding-right:12px;text-align:right">${cancelled||stockTransferLabel(o.type)?'':`<button class="btn btn-outline-danger btn-sm" style="font-size:10px;padding:2px 7px" onclick="partialCancelBatchOrder('${o.id}')">부분 취소</button>`}</td>
                 </tr>`;
             });
             html += '</tbody></table></div></div></div>';
