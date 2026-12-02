@@ -386,6 +386,8 @@
     <nav>
         <a href="#" class="nav-link active" data-page="dashboard"><i class="fas fa-chart-bar fa-fw"></i> 대시보드</a>
         <a href="#" class="nav-link" data-page="products"><i class="fas fa-shirt fa-fw"></i> 상품 관리</a>
+        <a href="#" class="nav-link" data-page="stocktake"><i class="fas fa-clipboard-check fa-fw"></i> 재고 실사</a>
+        <a href="#" class="nav-link" data-page="store-close"><i class="fas fa-receipt fa-fw"></i> 매장 일일 마감</a>
         <a href="#" class="nav-link" data-page="store" style="color:#fed7aa"><i class="fas fa-cash-register fa-fw"></i> 오프라인 매장</a>
         <a href="#" class="nav-link" data-page="orders"><i class="fas fa-arrow-right-arrow-left fa-fw"></i> 주문 반영</a>
         <a href="#" class="nav-link" data-page="transfer"><i class="fas fa-right-left fa-fw"></i> 매장이동</a>
@@ -460,6 +462,7 @@
             <div><div class="page-title mb-1">상품 관리</div><div class="text-muted" style="font-size:13px">상품 정보와 판매·매장 재고를 관리합니다.</div></div>
             <div class="d-flex gap-2">
                 <button class="btn btn-outline-danger" onclick="resetAllStoreStock()"><i class="fas fa-rotate-left me-1"></i> 매장재고 전체 0</button>
+                <button id="winter-season-btn" class="btn btn-outline-primary" onclick="assignWinterSeason()">26WINTER 분류</button>
                 <button class="btn btn-outline-secondary" id="dress-stock-repair" onclick="repairDressStoreStock()" hidden>드레스 매장재고 복구</button>
                 <button class="btn btn-accent" data-bs-toggle="modal" data-bs-target="#addProductModal">
                     <i class="fas fa-plus me-1"></i> 상품 추가
@@ -496,6 +499,43 @@
             <div id="products-table-container">
                 <div class="empty-state"><i class="fas fa-shirt"></i>등록된 상품이 없어요</div>
             </div>
+        </div>
+    </div>
+
+    <div id="stocktake" class="page">
+        <div class="page-title mb-2">재고 실사</div>
+        <p class="text-muted small">실물 수량을 입력하고 차이를 확인한 뒤 반영하세요. 빈 칸은 건너뜁니다.</p>
+        <div class="card-box">
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <select id="stocktake-field" class="form-select w-auto" aria-label="실사 재고" onchange="renderStocktake()">
+                    <option value="sample_stock">매장재고</option><option value="stock">판매재고</option>
+                </select>
+                <select id="stocktake-season" class="form-select w-auto" aria-label="실사 시즌" onchange="renderStocktake()"></select>
+                <input id="stocktake-search" class="form-control w-auto" placeholder="상품명 또는 SKU 검색" aria-label="상품 검색" oninput="renderStocktake()">
+                <button type="button" id="stocktake-review" class="btn btn-outline-primary" aria-pressed="false" onclick="toggleStocktakeReview()">입력한 옵션 검토</button>
+            </div>
+            <div class="table-responsive"><table class="table">
+                <thead><tr><th>상품</th><th>컬러 / 사이즈</th><th>현재 수량</th><th>실물 수량</th><th>차이</th></tr></thead>
+                <tbody id="stocktake-rows"></tbody>
+            </table></div>
+            <input id="stocktake-memo" class="form-control mb-2" placeholder="실사 메모 (선택)" aria-label="실사 메모">
+            <div class="d-flex gap-2 flex-wrap align-items-center">
+                <button id="stocktake-submit" class="btn btn-accent" onclick="submitStocktake()" disabled>실사 반영</button>
+                <span id="stocktake-summary" class="small text-muted" aria-live="polite"></span>
+            </div>
+        </div>
+    </div>
+
+    <div id="store-close" class="page">
+        <div class="page-title mb-2">매장 일일 마감</div>
+        <p class="text-muted small">판매 이력의 금액을 카드 단말기와 현금 내역에 대조하세요.</p>
+        <div class="card-box">
+            <div class="d-flex gap-2 align-items-center mb-3 flex-wrap">
+                <label for="store-close-date" class="form-label mb-0">마감일</label>
+                <input type="date" id="store-close-date" class="form-control w-auto" onchange="renderStoreClose()">
+                <button type="button" class="btn btn-outline-secondary" onclick="renderStoreClose()">새로 조회</button>
+            </div>
+            <div id="store-close-result" aria-live="polite"></div>
         </div>
     </div>
 
@@ -672,7 +712,7 @@
         <!-- Cafe24 -->
         <div id="tab-cafe24" class="tab-pane" style="display:none">
             <div class="card-box">
-                <div class="section-title">카페24 주문 CSV/엑셀 업로드</div>
+                <div class="section-title">카페24 주문 가져오기</div>
                 <p class="text-muted small mb-3">카페24 관리자 → 주문관리 → 주문 내보내기(CSV) 파일을 올려주세요.</p>
                 <div class="upload-area" id="cafe24-drop" onclick="document.getElementById('cafe24-file').click()">
                     <i class="fas fa-file-csv fa-2x mb-3" style="color:#16a34a"></i>
@@ -686,8 +726,10 @@
                         <button class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('cafe24-file').click()">다시 업로드</button>
                     </div>
                     <p class="text-muted small mb-3">매칭 상품과 수량을 확인한 뒤 반영하세요. 불필요한 항목은 삭제할 수 있어요.</p>
+                    <div id="cafe24-import-summary" class="small mb-2" aria-live="polite"></div>
+                    <label class="form-check mb-2"><input class="form-check-input" id="cafe24-review-only" type="checkbox" onchange="updateCafe24Review()"> 확인 필요한 주문만 보기</label>
                     <div id="cafe24-preview-table" style="overflow-x:auto"></div>
-                    <button class="btn btn-accent w-100 mt-3" onclick="submitPlatformOrders('cafe24')">
+                    <button id="cafe24-import-submit" class="btn btn-accent w-100 mt-3" onclick="submitCafe24Review()">
                         <i class="fas fa-check me-2"></i>확인 후 재고 반영하기
                     </button>
                 </div>
@@ -1442,6 +1484,8 @@
             <label class="form-label">환불 수량</label>
             <div class="d-flex align-items-center gap-2"><button class="btn btn-outline-secondary" onclick="changeStoreRefundQty(-1)">−</button><input type="number" class="form-control text-center fw-bold" id="store-refund-qty" min="1" value="1" style="width:82px"><button class="btn btn-outline-secondary" onclick="changeStoreRefundQty(1)">+</button></div>
             <div class="form-text mt-2">환불한 수량은 매장재고로 다시 들어갑니다.</div>
+            <label for="store-refund-amount" class="form-label mt-3">실제 환불액 (원)</label>
+            <input id="store-refund-amount" type="number" class="form-control" min="0" step="1" inputmode="numeric" placeholder="금액을 모르면 빈 칸">
         </div>
         <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">닫기</button><button type="button" class="btn btn-accent" id="store-refund-submit" onclick="submitStoreRefund()">환불 완료</button></div>
     </div></div>
@@ -1739,6 +1783,8 @@ async function navigate(page) {
     await refreshOrders();
     if (page === 'dashboard') renderDashboard();
     if (page === 'products')  renderProducts();
+    if (page === 'stocktake') renderStocktake();
+    if (page === 'store-close') renderStoreClose();
     if (page === 'store')     initStore();
     if (page === 'history')   renderHistory();
     if (page === 'settings')  loadSettingsPage();
@@ -2140,6 +2186,78 @@ function renderStore() {
     renderStoreHistory();
 }
 
+function summarizeStoreClose(orders) {
+    const payments = new Map(['카드','현금','계좌이체','미입력'].map(method => [method,{sales:0, discount:0, count:0, unknown:0}]));
+    const batches = new Map();
+    let refund = 0, unknownRefunds = 0, exchanges = 0;
+    for (const order of orders) {
+        if (order.type === 'store_sale' || order.type === 'sale') {
+            const key = order.batch_id || order.id;
+            if (!batches.has(key)) batches.set(key, []);
+            batches.get(key).push(order);
+        } else if (order.type === 'store_refund') {
+            const amount = (order.memo || '').match(/ · 실제 환불액 (\d+)원$/);
+            if (amount) refund += Number(amount[1]);
+            else unknownRefunds++;
+        } else if (order.type === 'store_exchange_out') {
+            exchanges++;
+        }
+    }
+    for (const rows of batches.values()) {
+        const first = rows[0];
+        const method = (first.memo || '').match(/^(?:\[묶음추가\] )?오프라인 (카드|현금|계좌이체) 결제$/)?.[1] || '미입력';
+        const bucket = payments.get(method);
+        bucket.count++;
+        const amounts = (first.batch_name || '').match(/\((\d+)개\) · 정가 ([\d,]+)원 · 할인 ([\d,]+)원 · 결제 ([\d,]+)원$/);
+        const quantity = rows.reduce((sum, row) => sum + row.quantity, 0);
+        if (!amounts || Number(amounts[1]) !== quantity || rows.some(row => row.batch_name !== first.batch_name)) {
+            bucket.unknown++;
+            continue;
+        }
+        const [subtotal, discount, paid] = amounts.slice(2).map(value => Number(value.replaceAll(',', '')));
+        if (subtotal - discount !== paid || paid < 0) { bucket.unknown++; continue; }
+        bucket.sales += paid;
+        bucket.discount += discount;
+    }
+    return {payments, refund, unknownRefunds, exchanges};
+}
+
+let storeCloseRequest = 0;
+async function renderStoreClose() {
+    const picker = document.getElementById('store-close-date');
+    const result = document.getElementById('store-close-result');
+    if (!picker.value) picker.value = _localDateParts().date;
+    const date = picker.value, request = ++storeCloseRequest;
+    result.textContent = '매장 이력을 불러오는 중…';
+    try {
+        const orders = [];
+        const pageSize = 250;
+        for (let start = 0; request === storeCloseRequest; start += pageSize) {
+            const page = await sb.from('orders').select('id,date,type,memo,batch_id,batch_name,quantity')
+                .eq('platform','오프라인').eq('date',date).order('id').range(start,start + pageSize - 1);
+            if (page.error) throw page.error;
+            orders.push(...page.data);
+            if (page.data.length < pageSize) break;
+        }
+        if (request !== storeCloseRequest) return;
+        const {payments, refund, unknownRefunds, exchanges} = summarizeStoreClose(orders);
+        const totals = [...payments.values()].reduce((sum, row) => ({
+            sales:sum.sales + row.sales, unknown:sum.unknown + row.unknown
+        }), {sales:0, unknown:0});
+        result.innerHTML = `<div class="table-responsive"><table class="table mb-2">
+            <thead><tr><th>결제수단</th><th>판매 건수</th><th>판매액</th><th>할인액</th><th>금액 확인 필요</th></tr></thead>
+            <tbody>${[...payments].map(([method,row]) => `<tr><td>${method}</td><td>${row.count}건</td>
+                <td>${formatWon(row.sales)}</td><td>${formatWon(row.discount)}</td><td>${row.unknown}건</td></tr>`).join('')}</tbody>
+            </table></div>
+            <div class="d-flex flex-wrap gap-3 mb-2"><strong>확인된 판매액 ${formatWon(totals.sales)}</strong>
+                <strong>기록된 환불액 ${formatWon(refund)}</strong>
+                <strong>순매출 ${totals.unknown || unknownRefunds || exchanges ? '확인 필요' : formatWon(totals.sales - refund)}</strong></div>
+            <div class="small text-muted">환불액 미입력 ${unknownRefunds}건 · 교환 출고 ${exchanges}건. 교환 차액은 별도 확인이 필요합니다.</div>`;
+    } catch (error) {
+        if (request === storeCloseRequest) result.textContent = '매장 이력을 불러오지 못했어요. 다시 조회해주세요.';
+    }
+}
+
 function clearStoreHistoryFilters() {
     const dateEl = document.getElementById('store-history-date');
     const payEl = document.getElementById('store-history-payment');
@@ -2206,6 +2324,7 @@ function refundStoreSale(orderId, remaining) {
     document.getElementById('store-refund-info').innerHTML = `<div style="font-size:11px;color:#71717a">환불할 상품</div><div style="font-weight:700;margin-top:4px">${_html(product?.name||'삭제된 상품')}</div><div style="font-size:12px;color:#71717a;margin-top:2px">${_html(variant.color)} / ${_html(variant.size)} · 환불 가능 ${remaining}개</div>`;
     const qtyEl=document.getElementById('store-refund-qty'); qtyEl.value=1; qtyEl.max=remaining;
     document.getElementById('store-refund-submit').disabled=false;
+    document.getElementById('store-refund-amount').value = '';
     new bootstrap.Modal(document.getElementById('storeRefundModal')).show();
 }
 
@@ -2217,6 +2336,11 @@ function changeStoreRefundQty(delta) {
 async function submitStoreRefund() {
     if (!_storeRefundCtx) return;
     const { sale, variant, remaining } = _storeRefundCtx;
+    const amountInput = document.getElementById('store-refund-amount');
+    const refundAmount = amountInput.value === '' ? null : Number(amountInput.value);
+    if (!amountInput.validity.valid || (refundAmount !== null && !Number.isSafeInteger(refundAmount))) {
+        showToast('환불액을 0원 이상의 정수로 입력하세요.', 'danger'); return;
+    }
     const qty=parseInt(document.getElementById('store-refund-qty').value,10);
     if (!Number.isInteger(qty) || qty < 1 || qty > remaining) { showToast(`1~${remaining}개 사이로 입력하세요.`, 'danger'); return; }
     const submitBtn=document.getElementById('store-refund-submit'); submitBtn.disabled=true;
@@ -2227,7 +2351,7 @@ async function submitStoreRefund() {
         if (stockResult.error) throw stockResult.error;
         const orderResult = await sb.from('orders').insert({
             date, platform:'오프라인', product_id:variant.product_id, variant_id:variant.id, quantity:qty,
-            type:'store_refund', memo:`오프라인 환불 [원판매:${sale.id}]`, batch_id:batchId,
+            type:'store_refund', memo:`오프라인 환불 [원판매:${sale.id}]${refundAmount === null ? '' : ' · 실제 환불액 ' + refundAmount + '원'}`, batch_id:batchId,
             batch_name:`오프라인 환불 ${date} ${time} (${qty}개)`
         });
         if (orderResult.error) { await sb.from('variants').update({sample_stock:before}).eq('id',variant.id); throw orderResult.error; }
@@ -3814,6 +3938,113 @@ async function submitOrderQuick(){
     hideLoading();
 }
 
+const stocktakeDraft = new Map();
+const stocktakeTypes = {
+    stocktake_sales_in: {field:'stock', sign:1},
+    stocktake_sales_out: {field:'stock', sign:-1},
+    stocktake_store_in: {field:'sample_stock', sign:1},
+    stocktake_store_out: {field:'sample_stock', sign:-1}
+};
+
+function toggleStocktakeReview() {
+    const button = document.getElementById('stocktake-review');
+    const review = button.getAttribute('aria-pressed') !== 'true';
+    button.setAttribute('aria-pressed', review);
+    button.textContent = review ? '전체 목록으로' : '입력한 옵션 검토';
+    renderStocktake();
+}
+
+function renderStocktake() {
+    const field = document.getElementById('stocktake-field').value;
+    const search = document.getElementById('stocktake-search').value.trim().toLowerCase();
+    const products = new Map(_products.map(p => [p.id,p]));
+    const review = document.getElementById('stocktake-review').getAttribute('aria-pressed') === 'true';
+    const seasonPicker = document.getElementById('stocktake-season');
+    const seasons = [...new Set(_products.map(p => p.season).filter(Boolean))].sort((a,b) => _seasonRank(b) - _seasonRank(a));
+    const season = seasonPicker.options.length ? seasonPicker.value : seasons[0] || '';
+    seasonPicker.replaceChildren(new Option('전체 시즌',''), ...seasons.map(s => new Option(s,s)));
+    seasonPicker.value = seasons.includes(season) ? season : '';
+    seasonPicker.disabled = review;
+    document.getElementById('stocktake-search').disabled = review;
+    const body = document.getElementById('stocktake-rows');
+    body.replaceChildren();
+    const options = _variants.filter(v => products.has(v.product_id)).sort((a,b) => {
+        const pa = products.get(a.product_id), pb = products.get(b.product_id);
+        return _seasonRank(pb.season) - _seasonRank(pa.season) || pa.name.localeCompare(pb.name)
+            || String(a.color).localeCompare(String(b.color)) || String(a.size).localeCompare(String(b.size), 'en', {numeric:true});
+    });
+    for (const v of options) {
+        const p = products.get(v.product_id);
+        const key = field + ':' + v.id;
+        if (review ? !stocktakeDraft.has(key) : (seasonPicker.value && p.season !== seasonPicker.value)
+            || !`${p.name} ${p.sku || ''}`.toLowerCase().includes(search)) continue;
+        const row = body.insertRow();
+        row.innerHTML = `<td>${_html(p.name)}<div class="small text-muted">${_html(p.season)}</div></td><td>${_html(v.color)} / ${_html(v.size)}</td>
+            <td>${v[field] || 0}</td><td><input class="form-control form-control-sm" style="width:100px" type="number" min="0" step="1" inputmode="numeric"></td><td></td>`;
+        const input = row.querySelector('input');
+        input.setAttribute('aria-label', `${p.name} ${v.color} ${v.size} 실사 수량`);
+        input.value = stocktakeDraft.get(key)?.count ?? '';
+        const showDelta = () => {
+            const count = stocktakeDraft.get(key)?.count;
+            const delta = count - (v[field] || 0);
+            row.lastElementChild.textContent = count === undefined ? '—' : Number.isNaN(count) ? '확인 필요' : delta > 0 ? '+' + delta : delta;
+        };
+        input.addEventListener('input', () => {
+            if (!input.value && !input.validity.badInput) stocktakeDraft.delete(key);
+            else stocktakeDraft.set(key, {variant:v, field, count:input.validity.valid ? Number(input.value) : NaN});
+            showDelta(); updateStocktakeSummary();
+        });
+        input.addEventListener('keydown', event => {
+            if (event.key !== 'Enter' || !input.validity.valid) return;
+            event.preventDefault();
+            const next = row.nextElementSibling?.querySelector('input');
+            if (next) { next.focus(); next.select(); }
+            else input.blur();
+        });
+        showDelta();
+    }
+    if (!body.rows.length) {
+        const cell = body.insertRow().insertCell();
+        cell.colSpan = 5;
+        cell.className = 'text-muted text-center py-3';
+        cell.textContent = review ? '입력한 옵션이 없어요.' : '조건에 맞는 옵션이 없어요.';
+    }
+    updateStocktakeSummary();
+}
+
+function updateStocktakeSummary() {
+    const field = document.getElementById('stocktake-field').value;
+    const entries = [...stocktakeDraft.values()].filter(entry => entry.field === field);
+    const invalid = entries.some(entry => !Number.isSafeInteger(entry.count) || entry.count > 2147483647);
+    const changed = entries.filter(entry => entry.count !== (entry.variant[field] || 0));
+    document.getElementById('stocktake-submit').disabled = invalid || !changed.length || stockTransferBusy;
+    document.getElementById('stocktake-summary').textContent = invalid ? '실물 수량을 0 이상의 정수로 입력하세요.'
+        : `입력 ${entries.length}개 옵션 · 변경 ${changed.length}개 옵션`;
+    return invalid ? [] : changed;
+}
+
+async function submitStocktake() {
+    const entries = updateStocktakeSummary();
+    if (!entries.length || stockTransferBusy) return;
+    const field = entries[0].field;
+    const label = field === 'stock' ? '판매재고' : '매장재고';
+    if (!confirm(`${label} ${entries.length}개 옵션의 실사 차이를 반영할까요?`)) return;
+    const batchId = uid(), date = _localDateParts().date;
+    const memo = document.getElementById('stocktake-memo').value.trim();
+    const rows = entries.map(({variant,count}) => {
+        const previous = variant[field] || 0;
+        return {date, platform:'직접수정', product_id:variant.product_id, variant_id:variant.id,
+            quantity:Math.abs(count-previous), type:`stocktake_${field === 'stock' ? 'sales' : 'store'}_${count > previous ? 'in' : 'out'}`,
+            batch_id:batchId, batch_name:`재고 실사 · ${label}`, expected:previous,
+            memo:`${label} 실사 ${previous} → ${count}${memo ? ' · ' + memo : ''}`};
+    });
+    if (await applyStockTransfer(rows, false, () => sb.from('orders').insert(rows.map(({expected,...row}) => row)))) {
+        for (const {variant} of entries) stocktakeDraft.delete(field + ':' + variant.id);
+        showToast('실사 수량을 반영했어요.');
+    }
+    renderStocktake();
+}
+
 function stockTransferLabel(type) {
     return {transfer_to_store:'판매재고 → 매장재고', transfer_to_sales:'매장재고 → 판매재고'}[type];
 }
@@ -3832,7 +4063,13 @@ async function applyStockTransfer(rows, reverse, saveHistory) {
             const qty = row.quantity;
             const fromSales = (row.type === 'transfer_to_store') !== reverse;
             const change = fromSales ? -qty : qty;
-            const after = {stock:(before.stock || 0) + change, sample_stock:(before.sample_stock || 0) - change};
+            const adjustment = stocktakeTypes[row.type] || (row.type === 'sale' ? {field:'stock',sign:-1} : null);
+            const after = adjustment ? {...before} : {stock:(before.stock || 0) + change, sample_stock:(before.sample_stock || 0) - change};
+            if (adjustment) {
+                const current = before[adjustment.field] || 0;
+                if (!reverse && row.expected !== undefined && current !== row.expected) throw new Error('실사 중 재고가 바뀌었어요. 해당 수량을 다시 입력해주세요.');
+                after[adjustment.field] = current + qty * adjustment.sign * (reverse ? -1 : 1);
+            }
             await updateTransferStock(row.variant_id, before, after);
             applied.push({id:row.variant_id, before, after});
         }
@@ -4754,10 +4991,16 @@ async function cancelBatch(batchId) {
     const batchOrders = _orders.filter(o => o.batch_id === batchId && o.type !== 'cancel');
     if (batchOrders.length === 0) return;
     const batchName = batchOrders[0].batch_name || batchId;
-    if (batchOrders.every(o => stockTransferLabel(o.type))) {
-        if (!confirm('재고 이동을 취소하고 양쪽 수량을 되돌릴까요?')) return;
-        if (await applyStockTransfer(batchOrders, true, () => sb.from('orders').update({type:'cancel'}).in('id', batchOrders.map(o => o.id)).select('id'))) {
-            showToast('재고 이동을 취소했어요.');
+    if (batchOrders.every(o => stockTransferLabel(o.type) || stocktakeTypes[o.type])) {
+        if (!confirm('이 묶음을 취소하고 반영한 재고 증감분을 되돌릴까요?')) return;
+        if (await applyStockTransfer(batchOrders, true, async () => {
+            const result = await sb.from('orders').update({type:'cancel'}).in('id', batchOrders.map(o => o.id)).select('id');
+            if (!result.error && result.data?.length !== batchOrders.length) {
+                return {error:new Error('모든 이력이 취소되었는지 확인할 수 없어요.')};
+            }
+            return result;
+        })) {
+            showToast('재고 반영을 취소했어요.');
         }
         renderHistory(); renderDashboard();
         return;
@@ -4827,7 +5070,7 @@ let _batchAddCtx = null;
 async function partialCancelBatchOrder(orderId) {
     const o = _orders.find(x => x.id === orderId);
     if (!o || o.type === 'cancel') return;
-    if (stockTransferLabel(o.type)) return;
+    if (stockTransferLabel(o.type) || stocktakeTypes[o.type]) return;
     const prod = _products.find(p => p.id === o.product_id);
     const vari = _variants.find(v => v.id === o.variant_id);
     const label = `${prod?.name || '상품'}${vari ? ` ${vari.color}/${vari.size}` : ''}`;
@@ -4876,7 +5119,7 @@ function openBatchAddModal(batchId) {
     const active = _orders.filter(o => o.batch_id === batchId && o.type !== 'cancel');
     if (!active.length) return;
     const base = active[0];
-    if (stockTransferLabel(base.type)) return;
+    if (stockTransferLabel(base.type) || stocktakeTypes[base.type]) return;
     _batchAddCtx = {
         batchId, batchName: base.batch_name || batchId, date: base.date,
         platform: base.platform, type: base.type, memo: base.memo || base.batch_name || ''
@@ -5131,14 +5374,16 @@ function _parseSampleasItems(rows) {
 function _parseCafe24Items(rows) {
     return rows.map(row => {
         const p = parseCafe24Row(row);
-        return { rawLabel: p.baseName || p.full, rawSub: `${p.color} / ${p.size}`, product_name: p.baseName || p.full, color: p.color, size: p.size, quantity: p.qty, orderId: p.orderId };
-    }).filter(it => it.product_name && it.quantity > 0);
+        const size = String(row['옵션'] || '').match(/(?:size|사이즈)\s*[:=]\s*([^,;/|]+)/i)?.[1]?.trim() || '';
+        return { rawLabel: p.baseName || p.full, rawSub: `${p.color || '—'} / ${size || '—'}`, product_name: p.baseName || p.full, color: p.color, size, quantity: Number(row['수량']), orderId: p.orderId };
+    }).filter(it => it.product_name);
 }
 
 async function renderPlatformPreview(items, platform) {
     const section   = document.getElementById(platform + '-preview-section');
     const container = document.getElementById(platform + '-preview-table');
     if (!section || !container) return;
+    if (platform === 'cafe24') return renderCafe24Review(items);
 
     const productOpts = _products.slice()
         .sort((a, b) => a.name.localeCompare(b.name))
@@ -5237,6 +5482,126 @@ async function renderPlatformPreview(items, platform) {
     }
 }
 
+let cafe24ReviewVersion = 0;
+let cafe24ImportBusy = false;
+async function cafe24ExistingIds(ids) {
+    const existing = new Set();
+    for (let start = 0; start < ids.length; start += 40) {
+        const {data,error} = await sb.from('orders').select('external_order_id')
+            .eq('platform','카페24').neq('type','cancel').in('external_order_id',ids.slice(start,start+40));
+        if (error) throw error;
+        for (const row of data) existing.add(row.external_order_id);
+    }
+    return existing;
+}
+
+async function renderCafe24Review(items) {
+    const version = ++cafe24ReviewVersion;
+    const section = document.getElementById('cafe24-preview-section');
+    const container = document.getElementById('cafe24-preview-table');
+    const status = document.getElementById('cafe24-import-summary');
+    document.getElementById('cafe24-import-submit').disabled = true;
+    section.style.display = 'block';
+    container.replaceChildren();
+    status.textContent = '기존 반영 이력을 확인하고 있어요…';
+    try {
+        const ids = [...new Set(items.map(item => item.orderId).filter(Boolean))];
+        const existing = await cafe24ExistingIds(ids);
+        if (version !== cafe24ReviewVersion) return;
+        const occurrences = new Map();
+        for (const item of items) occurrences.set(item.orderId, (occurrences.get(item.orderId) || 0)+1);
+        const products = _products.slice().sort((a,b) => a.name.localeCompare(b.name));
+        const choices = products.map(p => `<option value="${_html(p.id)}">${_html(p.season ? '['+p.season+'] ' : '')}${_html(p.name)}</option>`).join('');
+        container.innerHTML = '<table class="table table-sm"><thead><tr><th>파일 상품</th><th>매칭 상품</th><th>옵션</th><th>수량</th><th>상태</th><th></th></tr></thead><tbody></tbody></table>';
+        const body = container.querySelector('tbody');
+        for (const item of items) {
+            const row = body.insertRow();
+            row.dataset.orderId = item.orderId || '';
+            row.dataset.existing = existing.has(item.orderId) ? 'yes' : '';
+            row.dataset.conflict = occurrences.get(item.orderId) > 1 ? 'yes' : '';
+            row.innerHTML = `<td>${_html(item.rawLabel)}<div class="small text-muted">${_html(item.rawSub)}</div></td>
+                <td><select class="form-select form-select-sm" aria-label="상품"><option value="">상품 확인</option>${choices}</select></td>
+                <td><select class="form-select form-select-sm" aria-label="옵션"></select></td>
+                <td><input class="form-control form-control-sm" aria-label="수량" type="number" min="1" step="1" value="${Number(item.quantity)}"></td>
+                <td data-review-status></td><td><button class="btn btn-sm btn-outline-secondary" type="button" aria-label="행 제외">×</button></td>`;
+            const [product, option] = row.querySelectorAll('select');
+            const matches = products.filter(p => priceName(p.name) === priceName(item.product_name));
+            if (matches.length === 1) product.value = matches[0].id;
+            const populate = () => {
+                const variants = getVariantsByProduct(product.value);
+                option.replaceChildren(new Option('옵션 확인',''), ...variants.map(v => new Option(`${v.color} / ${v.size}`,v.id)));
+                const exact = variants.filter(v => item.color && item.size && priceName(v.color) === priceName(item.color)
+                    && _normalizeVariantSize(v.size) === _normalizeVariantSize(item.size));
+                if (exact.length === 1) option.value = exact[0].id;
+            };
+            product.addEventListener('change',() => { populate(); updateCafe24Review(); });
+            option.addEventListener('change',updateCafe24Review);
+            row.querySelector('input').addEventListener('input',updateCafe24Review);
+            row.querySelector('button').addEventListener('click',() => { row.remove(); updateCafe24Review(); });
+            populate();
+        }
+        updateCafe24Review();
+    } catch (error) {
+        if (version === cafe24ReviewVersion) status.textContent = '기존 이력을 확인하지 못했어요. 파일을 다시 올려주세요.';
+    }
+}
+
+function updateCafe24Review() {
+    const ready = [];
+    const reviewOnly = document.getElementById('cafe24-review-only').checked;
+    let review = 0, skipped = 0;
+    for (const row of document.querySelectorAll('#cafe24-preview-table tbody tr')) {
+        const [product,option] = row.querySelectorAll('select');
+        const qty = Number(row.querySelector('input').value);
+        const cell = row.querySelector('[data-review-status]');
+        row.hidden = false;
+        if (row.dataset.existing) { cell.textContent = '이미 반영됨'; row.hidden = reviewOnly; skipped++; continue; }
+        if (row.dataset.conflict || !row.dataset.orderId || !product.value || !option.value || !Number.isSafeInteger(qty) || qty < 1) {
+            cell.textContent = row.dataset.conflict ? '파일 내 중복 확인' : !row.dataset.orderId ? '주문번호 없음' : '매칭·수량 확인';
+            review++; continue;
+        }
+        row.hidden = reviewOnly;
+        ready.push({variantId:option.value,productId:product.value,qty,id:row.dataset.orderId,cell});
+    }
+    const totals = new Map();
+    for (const item of ready) totals.set(item.variantId,(totals.get(item.variantId)||0)+item.qty);
+    for (const item of ready) {
+        const stock = _variants.find(v => v.id === item.variantId)?.stock || 0;
+        const next = stock - totals.get(item.variantId);
+        item.cell.textContent = next < 0 ? `반영 후 ${next}개` : '반영 가능';
+        item.cell.className = next < 0 ? 'text-danger' : '';
+    }
+    document.getElementById('cafe24-import-summary').textContent = `반영 가능 ${ready.length}건 · 확인 필요 ${review}건 · 이미 반영 ${skipped}건`;
+    document.getElementById('cafe24-import-submit').disabled = cafe24ImportBusy || review > 0 || ready.length === 0;
+    return review ? [] : ready;
+}
+
+async function submitCafe24Review() {
+    if (cafe24ImportBusy || stockTransferBusy) return;
+    const items = updateCafe24Review();
+    if (!items.length || !confirm(`카페24 주문 ${items.length}건을 판매재고에 반영할까요?`)) return;
+    cafe24ImportBusy = true;
+    updateCafe24Review();
+    try {
+        const existing = await cafe24ExistingIds(items.map(item => item.id));
+        if (existing.size) throw new Error('이미 반영된 주문이 생겼어요. 파일을 다시 올려주세요.');
+        const batchId = uid(), date = _localDateParts().date;
+        const history = items.map(item => ({date, platform:'카페24', product_id:item.productId, variant_id:item.variantId,
+            quantity:item.qty, external_order_id:item.id, type:'sale', memo:'카페24 주문 가져오기', batch_id:batchId,
+            batch_name:`카페24 ${date} · ${items.length}건`}));
+        const totals = new Map();
+        for (const row of history) totals.set(row.variant_id,(totals.get(row.variant_id)||0)+row.quantity);
+        const changes = Array.from(totals, ([variant_id,quantity]) => ({variant_id,quantity,type:'sale'}));
+        if (await applyStockTransfer(changes,false,() => sb.from('orders').insert(history))) {
+            document.getElementById('cafe24-preview-table').replaceChildren();
+            document.getElementById('cafe24-preview-section').style.display = 'none';
+            renderDashboard(); renderHistory();
+            showToast(`카페24 ${history.length}건을 반영했어요.`);
+        }
+    } catch (error) { showToast(error.message,'danger'); }
+    finally { cafe24ImportBusy = false; updateCafe24Review(); }
+}
+
 function onPlatformProductChange(i, platform) {
     const productId = document.getElementById(`pmatch-${platform}-${i}`)?.value;
     const varSel    = document.getElementById(`pvar-${platform}-${i}`);
@@ -5301,8 +5666,17 @@ let _excelRows = null, _excelPlatform = null;
 function handleExcelUpload(input, platform) {
     const file = input.files[0];
     if (!file) return;
+    if (platform === 'cafe24') {
+        if (cafe24ImportBusy) { input.value = ''; return; }
+        cafe24ReviewVersion++;
+        document.getElementById('cafe24-preview-section').style.display = 'none';
+        document.getElementById('cafe24-preview-table').replaceChildren();
+        document.getElementById('cafe24-review-only').checked = false;
+    }
+    const version = cafe24ReviewVersion;
     const reader = new FileReader();
     reader.onload = e => {
+        if (platform === 'cafe24' && version !== cafe24ReviewVersion) return;
         const wb   = XLSX.read(new Uint8Array(e.target.result), { type:'array' });
         const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval:'' });
         if (rows.length === 0) { showToast('데이터가 없어요', 'warning'); return; }
@@ -5318,6 +5692,10 @@ function handleExcelUpload(input, platform) {
         }
         if (platform === 'cafe24' && isCafe24Format(rows)) {
             renderPlatformPreview(_parseCafe24Items(rows), 'cafe24');
+            return;
+        }
+        if (platform === 'cafe24') {
+            showToast('카페24 주문번호·주문상품명·수량이 포함된 주문 파일을 올려주세요.', 'danger');
             return;
         }
 
@@ -5983,7 +6361,7 @@ function _renderUnifiedHistory(items, showBulkCheck) {
                         </div>
                     </div>
                     <div class="d-flex gap-2 align-items-center" style="flex:0 0 auto">
-                        ${!allCancelled ? `${activeOrders.some(o => stockTransferLabel(o.type)) ? '' : `<button class="btn btn-outline-primary btn-sm" style="font-size:11px" onclick="event.stopPropagation();openBatchAddModal('${group.batch_id}')">항목 추가</button>`}
+                        ${!allCancelled ? `${activeOrders.some(o => stockTransferLabel(o.type) || stocktakeTypes[o.type]) ? '' : `<button class="btn btn-outline-primary btn-sm" style="font-size:11px" onclick="event.stopPropagation();openBatchAddModal('${group.batch_id}')">항목 추가</button>`}
                         <button class="btn btn-outline-danger btn-sm" style="font-size:11px" onclick="event.stopPropagation();cancelBatch('${group.batch_id}')">묶음 취소</button>` : ''}
                         <i class="fas fa-chevron-down" id="bchev-${safe}" style="color:${accent};transition:transform .2s"></i>
                     </div>
@@ -5997,9 +6375,9 @@ function _renderUnifiedHistory(items, showBulkCheck) {
                 html += `<tr style="${cancelled?'opacity:.45;text-decoration:line-through':''}">
                     <td style="padding-left:18px;font-weight:500">${prod?.name||'삭제됨'}</td>
                     <td style="color:#71717a;font-size:12px">${vari?vari.color+' / '+vari.size:'—'}</td>
-                    <td><span class="badge ${_typeBadge(o.type)}" style="font-size:10px">${stockTransferLabel(o.type)||tl[o.type]||o.type}</span></td>
+                    <td><span class="badge ${_typeBadge(o.type)}" style="font-size:10px">${stockTransferLabel(o.type)||(stocktakeTypes[o.type]?'실사 조정':tl[o.type])||o.type}</span></td>
                     <td style="font-weight:700;color:${stockTransferLabel(o.type)?'inherit':cancelled?'#a1a1aa':deduct?'#dc2626':'#16a34a'}">${cancelled||stockTransferLabel(o.type)?'':deduct?'-':'+'}${o.quantity}개</td>
-                    <td style="padding-right:12px;text-align:right">${cancelled||stockTransferLabel(o.type)?'':`<button class="btn btn-outline-danger btn-sm" style="font-size:10px;padding:2px 7px" onclick="partialCancelBatchOrder('${o.id}')">부분 취소</button>`}</td>
+                    <td style="padding-right:12px;text-align:right">${cancelled||stockTransferLabel(o.type)||stocktakeTypes[o.type]?'':`<button class="btn btn-outline-danger btn-sm" style="font-size:10px;padding:2px 7px" onclick="partialCancelBatchOrder('${o.id}')">부분 취소</button>`}</td>
                 </tr>`;
             });
             html += '</tbody></table></div></div></div>';
@@ -6033,7 +6411,7 @@ function renderHistory() {
     const sponsorBatchIds = new Set(_orders.filter(o => o.type === 'sponsor_out' || o.type === 'sponsor_out_new' || o.type === 'sponsor_in').map(o => o.batch_id).filter(Boolean));
     let orders = _orders.filter(o => o.type !== 'sponsor_out' && o.type !== 'sponsor_out_new' && o.type !== 'sponsor_in' && !(o.batch_id && sponsorBatchIds.has(o.batch_id)));
     if (pf) orders = orders.filter(o => o.platform === pf);
-    if (tf === 'sample')  orders = orders.filter(o => ['store_sale','store_refund','store_exchange_in','store_exchange_out','sample_out','sample_in'].includes(o.type));
+    if (tf === 'sample')  orders = orders.filter(o => ['store_sale','store_refund','store_exchange_in','store_exchange_out','sample_out','sample_in'].includes(o.type) || stocktakeTypes[o.type]?.field === 'sample_stock');
     else if (tf) orders = orders.filter(o => o.type === tf);
 
     // 배치 묶음 + 개별 주문을 날짜 기준 통합 목록으로 만들어 페이지네이션
@@ -6092,15 +6470,55 @@ function _findBestProduct(query) {
 }
 
 // 시즌 정렬 점수: 최신 연도 우선, 같은 연도에서는 FW > HS > SS
+async function assignWinterSeason() {
+    const button = document.getElementById('winter-season-btn');
+    if (button.disabled) return;
+    button.disabled = true;
+    const names = ['Deep cowl mini dress','Essential draped mini dress','Essential long sleeve',
+        'Faux fur maxi coat','Fur waist tie leather jacket','Knee-high socks','Layered slip',
+        'Leather bralette','Pouch','Sleeping puppy beanie cap'];
+    try {
+        const {data, error} = await sb.from('products').select('id,name,season').order('id');
+        if (error) throw error;
+        const matches = names.map(name => data.filter(product => priceName(product.name) === priceName(name)));
+        const unresolved = names.filter((_, i) => matches[i].length !== 1);
+        if (unresolved.length) {
+            showToast('상품명이 없거나 중복되어 분류를 중단했어요 · ' + unresolved.join(', '), 'danger');
+            return;
+        }
+        const targets = matches.flat().filter(product => product.season !== '26WINTER');
+        if (!targets.length) { showToast('10개 상품이 이미 26WINTER에 있어요.'); return; }
+        if (!confirm(`다음 ${targets.length}개 상품을 26WINTER로 분류할까요?\n\n${targets.map(product => product.name).join('\n')}`)) return;
+        const result = await sb.from('products').update({season:'26WINTER'})
+            .in('id', targets.map(product => product.id)).select('id');
+        if (result.error) throw result.error;
+        await refreshProducts();
+        document.getElementById('products-season-filter').value = '';
+        renderProducts();
+        const filter = document.getElementById('products-season-filter');
+        filter.value = '26WINTER';
+        renderProducts();
+        if (result.data?.length !== targets.length) {
+            showToast('일부 상품의 분류를 확인하지 못했어요. 상품관리 목록을 확인해주세요.', 'danger');
+            return;
+        }
+        showToast(`${targets.length}개 상품을 26WINTER로 분류했어요.`);
+    } catch (error) {
+        showToast('시즌 분류 실패 · ' + error.message, 'danger');
+    } finally {
+        button.disabled = false;
+    }
+}
+
 function _seasonRank(season) {
     if (!season) return 0;
-    const m = String(season).trim().match(/(\d+)\s*(FW|HS|SS)/i);
+    const m = String(season).trim().match(/(\d+)\s*(WINTER|FW|HS|SS)/i);
     if (!m) return 0;
-    const seasonOrder = { SS: 1, HS: 2, FW: 3 };
+    const seasonOrder = { SS: 1, HS: 2, FW: 3, WINTER: 4 };
     return parseInt(m[1], 10) * 10 + seasonOrder[m[2].toUpperCase()];
 }
 
-function _isDeduct(type) { return ['sale','store_sale','store_exchange_out','sample_out','sponsor_sale','b_sale'].includes(type); }
+function _isDeduct(type) { return stocktakeTypes[type]?.sign === -1 || ['sale','store_sale','store_exchange_out','sample_out','sponsor_sale','b_sale'].includes(type); }
 function _isSampleType(type) { return ['store_sale','store_refund','store_exchange_in','store_exchange_out','sample_out','sample_in'].includes(type); }
 function _isNoStockType(type) { return ['sponsor_out','sponsor_out_new','sponsor_in'].includes(type); }
 function _isBType(type) { return ['b_sale','b_in'].includes(type); }
